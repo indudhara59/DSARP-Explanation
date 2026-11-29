@@ -10,7 +10,10 @@ Source of the explained project: https://github.com/indudhara59/DSARP
 
 ## Pages
 
-- `/` Architecture: the interactive C4 model and the worked example
+- `/` Architecture: the interactive C4 model
+- `/story` Watch a smell: a video-like, animated walkthrough of the largest package cycle in Apache Tika (17 packages,
+  119 reported cycles) through every stage, with real numbers from running DSARP on Tika at commit 697d7c0
+  (stages 1-7 and the compiler check of stage 8). Play, pause, scrub, chapters, speed, full screen.
 - `/stages` Stages in depth: every stage (0, 1, 2, 3, 4, 5a, 5b, 6, 7, 8, 9) step by step, with its commands,
   source files, inputs, outputs, rules, constants, formulas, options and caveats, written from the DSARP source code.
   Each stage links to its C4 view (`/#view=<view id>`).
@@ -24,8 +27,6 @@ Source of the explained project: https://github.com/indudhara59/DSARP
   (its exact output files), and every box shows the source file it lives in
 - Detail panel for every element, and an overview of each view you enter
 - "Play data flow" animates the relationships of each level in order
-- Step-by-step worked example with an animated scene, auto play and keyboard arrows
-- "Show in the C4 diagram" links each example step to the element that performs it
 - Apple-style design (system font, frosted top bar, pill buttons, white tiles) with a light/dark toggle that
   remembers the choice; follows the system setting until you pick one. Responsive, reduced-motion support
 
@@ -62,6 +63,7 @@ app/
   layout.js        page metadata and global styles
   page.js          entry page (architecture)
   stages/page.js   stages-in-depth page
+  story/page.js    watch-a-smell page
   globals.css      styles and animations
 components/
   NavBar.jsx       top navigation shared by both pages
@@ -70,19 +72,22 @@ components/
   StagesPage.jsx   the stages-in-depth page
   Explorer.jsx     C4 level tabs, zoom, data-flow animation, detail panel
   C4Diagram.jsx    SVG renderer for one C4 level
-  Walkthrough.jsx  animated worked example
+  StoryPage.jsx    the "watch a smell" page
+  StoryPlayer.jsx  the video-like player: scenes, timeline, controls
   geometry.js      edge routing helpers
 data/
   c4.js            context, container, pipeline components and planning classes views
   views.js         inner views of each container and each pipeline component
-  example.js       worked example steps
+  tikaRun.js       real output of the DSARP run on Tika used by the story
   stages.js        detailed content of every stage
 ```
 
 To change any text or add an element, edit `data/c4.js`, `data/views.js` or `data/example.js`.
 Give a node `zoom: "<view id>"` to make it open another view.
 
-## Note on the example
+## Note on the story
 
-Package names in the worked example are real Apache Tika packages. The class `ParserHints` and all
-numbers are illustrative, chosen to show how each stage of the pipeline works.
+The numbers on `/story` come from an actual run of DSARP on Apache Tika at commit
+697d7c047daf1f661a4ed067bbc8f9c58bb6faa2 with the project's Arcan and Designite output: ingest, model, triage, learn,
+plan (HiGHS), explain, and `verify --build none` (compiler check only, so the plan is graded level 1; the Maven build
+and tests were not run).

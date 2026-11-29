@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import NavBar from "./NavBar";
 import Explorer from "./Explorer";
-import Walkthrough from "./Walkthrough";
 
 const DECISIONS = [
   {
@@ -56,11 +55,6 @@ export default function Home() {
     }, 50);
   }, []);
 
-  const locate = (t) => {
-    setTarget(t);
-    const el = document.getElementById("explorer");
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
 
   return (
     <>
@@ -73,12 +67,11 @@ export default function Home() {
           <p className="lead">
             DSARP takes the smells that Arcan and Designite report for a Java repository at any commit and turns them
             into verified, step-by-step refactoring plans: which class moves, from which package to which package, and
-            exactly how. This page explains the system from the outside in, then follows one real-looking smell through
-            all ten pipeline stages.
+            exactly how. This page explains the system from the outside in, one zoom level at a time.
           </p>
           <div className="hero-actions">
             <a className="btn btn-primary" href="#explorer">Explore the architecture</a>
-            <a className="btn" href="#example">Follow the example</a>
+            <Link className="btn" href="/story">Watch a smell</Link>
             <Link className="btn" href="/stages">Every stage in depth</Link>
           </div>
           <div className="chips">
@@ -120,8 +113,6 @@ export default function Home() {
       </section>
 
       <Explorer target={target} />
-
-      <Walkthrough onLocate={locate} />
 
       <section className="decisions">
         <h2>Key design decisions</h2>

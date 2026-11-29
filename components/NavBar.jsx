@@ -16,6 +16,9 @@ export default function NavBar({ active }) {
           <Link href="/stages" className={active === "stages" ? "is-active" : ""}>
             Stages in depth
           </Link>
+          <Link href="/story" className={active === "story" ? "is-active" : ""}>
+            Watch a smell
+          </Link>
           <a href="https://github.com/indudhara59/DSARP" className="topnav-gh">
             Source code
           </a>
