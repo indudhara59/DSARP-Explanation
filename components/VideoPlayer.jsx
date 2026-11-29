@@ -77,6 +77,10 @@ export default function VideoPlayer({ scenes: SCENES, renderVisual, label, defs,
   const box = useRef(null);
   const speechDone = useRef(true);
   const holdSince = useRef(0);
+  // which sentence the voice is speaking right now, and where the clock should catch up to
+  const spoken = useRef({ scene: -1, cue: -1 });
+  const target = useRef(0);
+  const gen = useRef(0); // ignores events of utterances that were cancelled
   const voiceRef = useRef(true);
   const tRef = useRef(0);
   tRef.current = t;
@@ -93,6 +97,9 @@ export default function VideoPlayer({ scenes: SCENES, renderVisual, label, defs,
   }, []);
 
   const stopSpeech = () => {
+    gen.current++;
+    spoken.current = { scene: -1, cue: -1 };
+    target.current = 0;
     if (typeof window !== "undefined" && window.speechSynthesis) window.speechSynthesis.cancel();
     speechDone.current = true;
   };
@@ -107,14 +114,34 @@ export default function VideoPlayer({ scenes: SCENES, renderVisual, label, defs,
       if (!lines.length) return;
       speechDone.current = false;
       holdSince.current = 0;
+      spoken.current = { scene: i, cue: cue - 1 };
+      target.current = 0;
+      const my = ++gen.current;
       lines.forEach((line, k) => {
         const u = new SpeechSynthesisUtterance(line.replace(/·/g, ","));
         if (voice) u.voice = voice;
         u.lang = (voice && voice.lang) || "en-US";
         u.rate = Math.min(1.6, 1.0 * speed);
+        // when a sentence starts, the picture moves to that sentence
+        u.onstart = () => {
+          if (my !== gen.current) return;
+          spoken.current = { scene: i, cue: cue + k };
+          holdSince.current = 0;
+          const goal = STARTS[i] + SCENES[i].cues[cue + k];
+          target.current = goal;
+          // far behind: jump most of the way, then glide the last part
+          setT((v) => (sceneAt(v) === i && goal - v > 900 ? goal - 300 : v));
+        };
         if (k === lines.length - 1) {
-          u.onend = () => (speechDone.current = true);
-          u.onerror = () => (speechDone.current = true);
+          const done = () => {
+            if (my !== gen.current) return;
+            speechDone.current = true;
+            holdSince.current = 0;
+            // voice finished early: move on to the end of the scene quickly instead of waiting in silence
+            target.current = STARTS[i] + SCENES[i].dur - 700;
+          };
+          u.onend = done;
+          u.onerror = done;
         }
         synth.speak(u);
       });
@@ -130,12 +157,26 @@ export default function VideoPlayer({ scenes: SCENES, renderVisual, label, defs,
       const dt = (now - last.current) * speed;
       last.current = now;
       setT((v) => {
-        let n = v + dt;
         const i = sceneAt(v);
         const end = STARTS[i] + SCENES[i].dur;
-        if (voiceRef.current && !speechDone.current && n >= end - 1) {
-          if (!holdSince.current) holdSince.current = now;
-          if (now - holdSince.current < 12000) n = end - 1;
+        const voice = voiceRef.current;
+        // catch up smoothly (4x) when the voice is ahead of the picture
+        const fast = voice && target.current > v + 40 && sceneAt(target.current) === i;
+        let n = v + dt * (fast ? 4 : 1);
+        if (fast && n > target.current) n = Math.max(v, target.current);
+        if (voice) {
+          // the picture may not run ahead of the voice: wait at the next sentence until it is spoken
+          let limit = Infinity;
+          const sp = spoken.current;
+          if (sp.scene === i) {
+            const next = sp.cue + 1;
+            if (next < SCENES[i].cues.length) limit = STARTS[i] + SCENES[i].cues[next] - 210;
+            else if (!speechDone.current) limit = end - 1;
+          } else if (!speechDone.current) limit = end - 1;
+          if (n > limit) {
+            if (!holdSince.current) holdSince.current = now;
+            if (now - holdSince.current < 15000) n = Math.max(v, limit);
+          }
         }
         if (n >= TOTAL) {
           setPlaying(false);
@@ -153,7 +194,9 @@ export default function VideoPlayer({ scenes: SCENES, renderVisual, label, defs,
   const scene = SCENES[idx];
   const localMs = t - STARTS[idx];
   const local = clamp(localMs / scene.dur);
-  const cue = cueAt(idx, localMs);
+  const timedCue = cueAt(idx, localMs);
+  const sp = spoken.current;
+  const cue = playing && voiceOn && canSpeak && sp.scene === idx && sp.cue >= 0 ? sp.cue : timedCue;
 
   // narration follows the scene
   const lastSpoken = useRef(-1);
@@ -232,7 +275,7 @@ export default function VideoPlayer({ scenes: SCENES, renderVisual, label, defs,
   return (
     <div className="sv-wrap">
       <div className="sv-player" ref={box}>
-        <div className="sv-screen" onClick={() => (playing ? pause() : play())}>
+        <div className="sv-screen" data-scene={idx} data-timed-cue={timedCue} data-cue={cue} onClick={() => (playing ? pause() : play())}>
           <svg viewBox={narrow && mobileViewBox ? mobileViewBox : "0 0 1280 720"} className="sv-svg" role="img" aria-label={label}>
             <defs>
               <marker id="sv-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
@@ -246,7 +289,7 @@ export default function VideoPlayer({ scenes: SCENES, renderVisual, label, defs,
             {out.panel}
             {out.center}
           </div>
-          <div className="sv-caption" style={{ opacity: Math.min(ease((localMs - SCENES[idx].cues[cue] + 250) / 350), 1 - seg(local, 0.985, 1)) }}>
+          <div className="sv-caption" style={{ opacity: cue !== timedCue || (playing && voiceOn && canSpeak && sp.scene === idx) ? 1 : Math.min(ease((localMs - SCENES[idx].cues[cue] + 250) / 350), 1 - seg(local, 0.985, 1)) }}>
             <span>{scene.narration[cue]}</span>
           </div>
           <div className="sv-chapter-tag">
