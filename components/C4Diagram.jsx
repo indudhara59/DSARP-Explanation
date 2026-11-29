@@ -39,15 +39,116 @@ function wrapWords(text, maxChars) {
   return lines;
 }
 
+// Split a path list into at most `maxLines` lines that fit `maxChars`.
+function fitLines(text, maxChars, maxLines) {
+  if (!text) return [];
+  if (text.length <= maxChars) return [text];
+  const parts = text.split(/(?<=,)\s+|\s{2,}/);
+  const lines = [];
+  let line = "";
+  parts.forEach((p) => {
+    const next = line ? line + " " + p : p;
+    if (next.length > maxChars && line) {
+      lines.push(line);
+      line = p;
+    } else {
+      line = next;
+    }
+  });
+  if (line) lines.push(line);
+  const out = lines.slice(0, maxLines).map((l) => (l.length > maxChars ? l.slice(0, maxChars - 1) + "\u2026" : l));
+  if (lines.length > maxLines) out[maxLines - 1] = out[maxLines - 1].slice(0, maxChars - 1) + "\u2026";
+  return out;
+}
+
 function NodeBox({ node, index, selected, dimmed, onSelect }) {
   const cx = node.x + node.w / 2;
   const isClass = node.kind === "class" || node.kind === "function";
+  const isTerminal = node.kind === "start" || node.kind === "end";
   const handleKey = (e) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       onSelect(node);
     }
   };
+
+  let body;
+  if (isTerminal) {
+    const lines = fitLines(node.file, Math.floor((node.w - 40) / 6.3), 2);
+    const top = node.y + node.h / 2 - (lines.length > 1 ? 14 : 8);
+    body = (
+      <>
+        <text className="c4-title" x={cx} y={top} textAnchor="middle">
+          {node.title}
+        </text>
+        {lines.map((l, k) => (
+          <text key={l} className="c4-file" x={cx} y={top + 18 + k * 14} textAnchor="middle">
+            {l}
+          </text>
+        ))}
+      </>
+    );
+  } else if (isClass) {
+    const lines = node.file ? fitLines(node.file, Math.floor((node.w - 16) / 6.1), 2) : [node.subtitle];
+    const divY = node.y + 34 + lines.length * 13;
+    body = (
+      <>
+        <text className="c4-title" x={cx} y={node.y + 20} textAnchor="middle">
+          {node.title}
+        </text>
+        {lines.map((l, k) => (
+          <text key={l} className={node.file ? "c4-file" : "c4-sub"} x={cx} y={node.y + 37 + k * 13} textAnchor="middle">
+            {l}
+          </text>
+        ))}
+        <line className="c4-divider" x1={node.x} x2={node.x + node.w} y1={divY} y2={divY} />
+        {(node.members || []).map((m, k) => (
+          <text key={m} className="c4-member" x={node.x + 12} y={divY + 20 + k * 18}>
+            {m}
+          </text>
+        ))}
+      </>
+    );
+  } else if (node.file) {
+    const fileLines = fitLines(node.file, Math.floor((node.w - 14) / 6.2), 2);
+    body = (
+      <>
+        <text className="c4-title" x={cx} y={node.y + 24} textAnchor="middle">
+          {node.title}
+        </text>
+        <text className="c4-kind" x={cx} y={node.y + 40} textAnchor="middle">
+          [{KIND_LABEL[node.kind]}]
+        </text>
+        {wrapWords(node.subtitle || "", Math.floor(node.w / 7.2)).slice(0, 1).map((l) => (
+          <text key={l} className="c4-sub" x={cx} y={node.y + 57} textAnchor="middle">
+            {l}
+          </text>
+        ))}
+        {fileLines.map((l, k) => (
+          <text key={l} className="c4-file" x={cx} y={node.y + 79 + k * 13} textAnchor="middle">
+            {l}
+          </text>
+        ))}
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <text className="c4-title" x={cx} y={node.y + node.h / 2 - 14} textAnchor="middle">
+          {node.title}
+        </text>
+        <text className="c4-kind" x={cx} y={node.y + node.h / 2 + 4} textAnchor="middle">
+          [{KIND_LABEL[node.kind]}]
+        </text>
+        {wrapWords(node.subtitle || "", Math.floor(node.w / 7.2)).slice(0, 1).map((l) => (
+          <text key={l} className="c4-sub" x={cx} y={node.y + node.h / 2 + 22} textAnchor="middle">
+            {l}
+          </text>
+        ))}
+      </>
+    );
+  }
+
   return (
     <g
       className={
@@ -60,45 +161,28 @@ function NodeBox({ node, index, selected, dimmed, onSelect }) {
       tabIndex={0}
       aria-label={node.title + ", " + KIND_LABEL[node.kind] + (node.zoom ? ", click to go inside" : "")}
     >
-      <rect className="c4-box" x={node.x} y={node.y} width={node.w} height={node.h} rx={node.kind === "person" ? 18 : 8} />
+      <rect
+        className="c4-box"
+        x={node.x}
+        y={node.y}
+        width={node.w}
+        height={node.h}
+        rx={isTerminal ? node.h / 2 : node.kind === "person" ? 18 : 8}
+      />
       {node.kind === "store" && (
         <path className="c4-store-line" d={`M${node.x} ${node.y + 10} Q${cx} ${node.y + 22} ${node.x + node.w} ${node.y + 10}`} />
       )}
       {node.zoom && (
-        <text className="c4-zoom-hint" x={node.x + node.w - 8} y={node.y + node.h - 7} textAnchor="end">
+        <text
+          className="c4-zoom-hint"
+          x={node.x + node.w - 8}
+          y={isClass ? node.y + 14 : node.y + node.h - 7}
+          textAnchor="end"
+        >
           open +
         </text>
       )}
-      {isClass ? (
-        <>
-          <text className="c4-title" x={cx} y={node.y + 22} textAnchor="middle">
-            {node.title}
-          </text>
-          <text className="c4-sub" x={cx} y={node.y + 40} textAnchor="middle">
-            {node.subtitle}
-          </text>
-          <line className="c4-divider" x1={node.x} x2={node.x + node.w} y1={node.y + 52} y2={node.y + 52} />
-          {(node.members || []).map((m, i) => (
-            <text key={m} className="c4-member" x={node.x + 12} y={node.y + 74 + i * 20}>
-              {m}
-            </text>
-          ))}
-        </>
-      ) : (
-        <>
-          <text className="c4-title" x={cx} y={node.y + node.h / 2 - 14} textAnchor="middle">
-            {node.title}
-          </text>
-          <text className="c4-kind" x={cx} y={node.y + node.h / 2 + 4} textAnchor="middle">
-            [{KIND_LABEL[node.kind]}]
-          </text>
-          {wrapWords(node.subtitle, Math.floor(node.w / 7.2)).slice(0, 1).map((l) => (
-            <text key={l} className="c4-sub" x={cx} y={node.y + node.h / 2 + 22} textAnchor="middle">
-              {l}
-            </text>
-          ))}
-        </>
-      )}
+      {body}
     </g>
   );
 }

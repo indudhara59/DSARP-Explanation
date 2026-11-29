@@ -18,6 +18,7 @@
   --external: #8a8a85;
   --class: #ffffff;
   --edge: #8f8e88;
+  --end: #3d3d3a;
   --radius: 12px;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -43,6 +44,7 @@
     --external: #6d6d68;
     --class: #262624;
     --edge: #8d8c86;
+    --end: #55544f;
   }
 }
 
@@ -498,6 +500,16 @@ a {
   font-size: 12px;
 }
 
+.c4-file {
+  font-size: 10.5px;
+  font-family: var(--mono);
+}
+
+.kind-class .c4-file,
+.kind-function .c4-file {
+  fill: var(--accent);
+}
+
 .c4-member {
   font-size: 12px;
   font-family: var(--mono);
@@ -520,6 +532,10 @@ a {
 .kind-function .c4-box { fill: var(--class); stroke: var(--edge); }
 .kind-function .c4-box { stroke-dasharray: 5 3; }
 .kind-step .c4-box { fill: var(--component); stroke: var(--component); }
+.kind-start .c4-box { fill: var(--good); stroke: var(--good); }
+.kind-end .c4-box { fill: var(--end); stroke: var(--end); }
+.kind-start text,
+.kind-end text { fill: #ffffff; }
 
 .kind-person text,
 .kind-system text,
@@ -642,6 +658,25 @@ a {
 .kind-chip-function { background: var(--surface-2); color: var(--text); }
 .kind-chip-step { background: var(--component); color: #0b2e52; }
 .kind-chip-overview { background: var(--accent); }
+.kind-chip-start { background: var(--good); }
+.kind-chip-end { background: var(--end); }
+
+.detail-file {
+  font-family: var(--mono);
+  font-size: 12.5px !important;
+  background: var(--accent-soft);
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin: 6px 0 10px;
+  word-break: break-word;
+}
+
+.detail-file span {
+  font-family: inherit;
+  font-weight: 700;
+  color: var(--accent);
+  margin-right: 6px;
+}
 
 .ov-head {
   font-size: 13px;

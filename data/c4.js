@@ -258,7 +258,7 @@ const BASE_VIEWS = [
       {
         id: "detectors", kind: "component", title: "Detector adapters", subtitle: "Stage 0",
         zoom: "detectors-code",
-        tech: "dsarp/detectors/arcan.py, designite.py, model.py",
+        tech: "dsarp/detectors/ (__init__.py, arcan.py, designite.py), dsarp/model.py",
         x: 30, y: 30, w: 160, h: 84,
         details:
           "One adapter per tool converts its files into a shared Smell structure: smell_id (tool:local id), tool, smell_type, level, members, central element, attributes. Eight canonical types: cyclic_dependency, hub_like_dependency, unstable_dependency, god_component, feature_concentration, scattered_functionality, dense_structure, ambiguous_interface. Levels: package, class, system.",
@@ -280,7 +280,7 @@ const BASE_VIEWS = [
       {
         id: "program", kind: "component", title: "Program model", subtitle: "Stage 2",
         zoom: "program-code",
-        tech: "dsarp/program.py, align, wiring, history",
+        tech: "dsarp/program.py, sources.py, buildinfo.py, extractor.py, history.py, wiring.py, align.py",
         x: 420, y: 30, w: 160, h: 84,
         details:
           "Runs the Java extractor and enriches the tables: which types are public API (public, exported package, not test), which match protected_api rules, which are named in wiring files (ServiceLoader, XML), how often each file changed. Builds type_graph and package_graph with weight, refs and class_edges. dsarp align keeps only dependencies confirmed by jdeps bytecode.",
@@ -289,7 +289,7 @@ const BASE_VIEWS = [
       {
         id: "triage", kind: "component", title: "Triage", subtitle: "Stage 3",
         zoom: "triage-code",
-        tech: "dsarp/triage.py, detect.py",
+        tech: "dsarp/triage.py, dsarp/detect.py",
         x: 615, y: 30, w: 160, h: 84,
         details:
           "Decides keep, drop (with reason) or report only for each smell, using the program model. Cycles are kept only if two production members share a strongly connected component. Cycles in one SCC become one group. Priority = sev_n x (0.1 + pr_n) x (1 + ch_n) x boost x within. Each group gets a scope: core elements plus neighbours, and quick fixes such as unused imports or deprecated-only edges.",
@@ -298,7 +298,7 @@ const BASE_VIEWS = [
       {
         id: "learn", kind: "component", title: "Learned affinity", subtitle: "Stage 4",
         zoom: "learn-code",
-        tech: "dsarp/learn/affinity.py, moves.py",
+        tech: "dsarp/learn/affinity.py, dsarp/learn/moves.py",
         x: 810, y: 30, w: 160, h: 84,
         details:
           "A standardised logistic regression ranks candidate packages for a class. Features: structural_out, structural_in, cochange, semantic, package_name, log_size, always computed with the class removed from the package. Positives are current packages and destinations of past moves (weight 3, origin as hard negative); negatives are linked and sibling packages in the same module.",
@@ -315,7 +315,7 @@ const BASE_VIEWS = [
       },
       {
         id: "generator", kind: "component", title: "Plan model (MILP)", subtitle: "Stage 5a solver",
-        tech: "dsarp/plan/generator.py, solver.py",
+        tech: "dsarp/plan/generator.py, solver.py, restructure.py, classlevel.py",
         x: 615, y: 210, w: 160, h: 84,
         zoom: "planning",
         details:
@@ -325,7 +325,7 @@ const BASE_VIEWS = [
       {
         id: "run", kind: "component", title: "Planner + ranking", subtitle: "Stage 6, 7",
         zoom: "planning",
-        tech: "dsarp/plan/run.py, review, explain",
+        tech: "dsarp/plan/run.py, dsarp/review.py, dsarp/explain.py",
         x: 420, y: 210, w: 160, h: 84,
         details:
           "Orchestrates planning for the top groups, simulates and checks every candidate, scores and recommends. score = benefit - 0.25 new smells + 0.05 side benefit - 0.30 cost - 0.01 made public - 0.20 API - 0.15 risky - 0.10 uncovered. A plan is recommended only if it is not blocked and has benefit > 0 and score > 0. Writes plans.json, operations.csv, summary.csv and report.md.",
@@ -352,7 +352,7 @@ const BASE_VIEWS = [
       {
         id: "verify", kind: "component", title: "Verifier", subtitle: "Stage 8",
         zoom: "verify-code",
-        tech: "dsarp/verify/ workspace, rewrite, compile, debug, build, run",
+        tech: "dsarp/verify/ (run, workspace, rewrite, compile, debug, build, baseline, apicheck, detectors).py",
         x: 420, y: 390, w: 160, h: 84,
         details:
           "Applies each recommended plan to a git worktree, compiles with the JDK compiler, uses delta debugging to drop operations that break compilation, re-detects smells on the compiled code, checks the patch applies, runs the offline build and selected tests before and after, checks reflection and coverage, measures API change with japicmp and re-runs Arcan and Designite. Grades 0 to 4c.",
@@ -368,7 +368,7 @@ const BASE_VIEWS = [
       },
       {
         id: "report", kind: "component", title: "Report", subtitle: "Stage 9",
-        tech: "dsarp report, advise",
+        tech: "dsarp/report.py, dsarp/advice.py",
         x: 810, y: 390, w: 160, h: 84,
         details:
           "Writes a self-contained report.html with groups, plans, scores, steps, verification results and patches. dsarp advise adds clearly labelled, unverified design directions for groups without a safe plan.",
@@ -376,7 +376,7 @@ const BASE_VIEWS = [
       },
       {
         id: "lessons", kind: "component", title: "Lessons", subtitle: "Feedback loop",
-        tech: "dsarp/plan/lessons",
+        tech: "dsarp/lessons.py, dsarp/loop.py",
         x: 225, y: 390, w: 160, h: 84,
         details:
           "Every verification result, including dropped operations and their errors, is recorded. Later planning bans operations that failed, marks risky classes and calibrates the API estimate with japicmp. dsarp loop repeats plan and verify.",
@@ -385,7 +385,7 @@ const BASE_VIEWS = [
       {
         id: "evaluate", kind: "component", title: "Evaluation", subtitle: "Thesis evidence",
         zoom: "evaluate-code",
-        tech: "dsarp/evaluate/ harness, baselines, history, rating",
+        tech: "dsarp/evaluate/ (harness, baselines, history, rating, stats, sensitivity).py",
         x: 30, y: 390, w: 160, h: 84,
         details:
           "Compares solver only, search only, hybrid (DSARP), NSGA-II, random search, LLM only and a fixed-affinity ablation on the same groups with the same simulation and score. Also: Wilson intervals, McNemar against random placebo plans, weight sensitivity, whether developers later made the recommended moves, and inter-rater agreement.",
@@ -421,71 +421,83 @@ const BASE_VIEWS = [
     name: "Code",
     question: "Which classes do the planning, and how?",
     intro:
-      "The code level zooms into the planning part, the core of the thesis contribution. Planner drives everything: it asks PlanModel for solver plans, Search for repaired plans, Simulator for what happens on the whole repository, and hands frozen plans to Verifier. Click a class to see its key fields, methods and the formulas it implements.",
-    viewBox: [1000, 440],
+      "Read it from Start to End. The code level zooms into the planning part, the core of the thesis contribution. Planner drives everything: it asks PlanModel for solver plans, Search for repaired plans, Simulator for what happens on the whole repository, and hands frozen plans to Verifier. Click a class to see its key fields, methods and the formulas it implements.",
+    viewBox: [1000, 680],
     defaultSelected: "PlanModel",
     nodes: [
       {
-        id: "RepoFacts", kind: "class", title: "RepoFacts", subtitle: "plan/facts.py",
-        x: 20, y: 30, w: 220, h: 150,
+        id: "start", kind: "start", title: "Start: model, groups, scopes and affinity",
+        file: "results/<repo>/model/, triage/groups.csv + scopes.json, learn/affinity.json",
+        x: 320, y: 30, w: 600, h: 64,
+        details: "dsarp plan reads the program model, the ranked groups and their scopes from triage, and the learned affinity model if it exists.",
+      },
+      {
+        id: "end", kind: "end", title: "End: plans, then verified plans",
+        file: "results/<repo>/plans/ (plans.json, operations.csv, report.md)  ->  verify/",
+        x: 320, y: 580, w: 600, h: 64,
+        details: "Planner writes plans/plans.json, operations.csv, summary.csv and (with --explain) report.md. After dsarp freeze, the Verifier checks them and writes results/<repo>/verify/.",
+      },
+      {
+        id: "RepoFacts", kind: "class", title: "RepoFacts", subtitle: "Candidates and costs", file: "dsarp/plan/facts.py",
+        x: 20, y: 120, w: 220, h: 150,
         members: ["pkg_classes, module", "features(c, pkg)", "affinity(c, pkg)", "move_cost(c, q)"],
         code:
           "structural_out = w(c -> others) / w(c -> *)\nstructural_in  = w(others -> c) / w(* -> c)\ncochange = co(c, others) / co(c, *)\nsemantic = jaccard(tokens(c), tokens(pkg))\n# fixed fallback: 0.6 structural + 0.3 cochange + 0.1 semantic",
         details: "Facts about the repository used by planning: which classes may move, to which up to 3 targets, and what each change costs. 'others' is the target package without the class itself.",
       },
       {
-        id: "PlanModel", kind: "class", title: "PlanModel", subtitle: "plan/generator.py",
-        x: 265, y: 30, w: 220, h: 150,
+        id: "PlanModel", kind: "class", title: "PlanModel", subtitle: "MILP per group", file: "dsarp/plan/generator.py",
+        x: 265, y: 120, w: 220, h: 150,
         members: ["x[c,q], d[m], r[e], i[e]", "E[q,r], b[q,r]", "build(), plans()", "_solve_lazy()"],
         code:
           "sum_q x[c,q] = 1                 # one package per class\nE[q,r] >= x[c,q] + x[t,r] - 1 - removed\nsum(E on cycle) - sum(b) <= len(cycle) - 1\nmoved_in(q) <= max(30, size(q)) - fixed\nmin  weight * remaining + change_cost",
         details: "The mixed-integer model for one smell group. The objective weight is larger than all costs together, so removing the smell always comes first. Cycles found in a solution are added as new constraints, for up to 40 rounds.",
       },
       {
-        id: "Planner", kind: "class", title: "Planner", subtitle: "plan/run.py",
-        x: 510, y: 30, w: 220, h: 150,
+        id: "Planner", kind: "class", title: "Planner", subtitle: "Runs stages 5a-6", file: "dsarp/plan/run.py",
+        x: 510, y: 120, w: 220, h: 150,
         members: ["model, facts, sim, checker", "run(n, types)", "plan_group(row)", "score(plan)"],
         code:
           "score = benefit - 0.25*new_smells + 0.05*side\n      - 0.30*cost/(cost + 20*(1 + size/5))\n      - 0.01*made_public - 0.20*api/(api+20)\n      - 0.15*risky/(risky+3) - 0.10*uncovered\nrecommend if not blocked and benefit > 0 and score > 0",
         details: "Selects the top groups by rank, plans each one, runs search when needed, simulates and checks all candidates and recommends the best safe plan.",
       },
       {
-        id: "Search", kind: "class", title: "Search (MCTS)", subtitle: "search/mcts.py",
-        x: 755, y: 30, w: 220, h: 150,
+        id: "Search", kind: "class", title: "Search (MCTS)", subtitle: "Tree search, stage 5b", file: "dsarp/search/mcts.py",
+        x: 755, y: 120, w: 220, h: 150,
         members: ["root = best solver plan", "_select() PUCT", "evaluate(ops)", "ask_llm(ops)"],
         code:
           "u = Q + 1.5 * P * sqrt(N_parent + 1) / (1 + N)\nk = max(2, int(2 + sqrt(n + 1)))   # widening\nP = dependency_weight * affinity  (x3 if LLM)\nrun(iterations=2000, time_limit=120)",
         details: "Tree search over adding and removing operations. Leaves are evaluated with the whole-repository simulation and the same score as the planner, and the best state seen is returned.",
       },
       {
-        id: "AffinityModel", kind: "class", title: "AffinityModel", subtitle: "learn/affinity.py",
+        id: "AffinityModel", kind: "class", title: "AffinityModel", subtitle: "Learned fit", file: "dsarp/learn/affinity.py",
         zoom: "learn-code",
-        x: 20, y: 260, w: 220, h: 150,
+        x: 20, y: 350, w: 220, h: 150,
         members: ["features, coef, intercept", "mean, std", "fit(df), score(f)", "evaluate(df, folds=5)"],
         code:
           "LogisticRegression(C=1.0, max_iter=2000,\n                   class_weight='balanced')\nz = (f - mean) / std\np = sigmoid(clip(coef . z + b, -30, 30))\nGroupKFold by package -> top1, MRR",
         details: "Learns which package a class belongs to from the repository itself. Stored as one coefficient per feature, so the model is fully inspectable.",
       },
       {
-        id: "LinearModel", kind: "class", title: "LinearModel + solve", subtitle: "plan/solver.py",
-        x: 265, y: 260, w: 220, h: 150,
+        id: "LinearModel", kind: "class", title: "LinearModel + solve", subtitle: "Solver wrapper", file: "dsarp/plan/solver.py",
+        x: 265, y: 350, w: 220, h: 150,
         members: ["var(), binary()", "add(terms, lb, ub)", "minimize(terms)", "solve(backend, time_limit)"],
         code:
           "backend = 'cpsat' if ortools else 'highs'\nCP-SAT: coefficients x 1000 -> integers\n        workers = SLURM_CPUS_PER_TASK\nHiGHS:  scipy.optimize.milp, gap 1e-6\nstatus: optimal | feasible | infeasible",
         details: "A small solver-independent wrapper, so the same model runs on OR-Tools CP-SAT or SciPy HiGHS.",
       },
       {
-        id: "Verifier", kind: "class", title: "Verifier", subtitle: "verify/run.py",
+        id: "Verifier", kind: "class", title: "Verifier", subtitle: "Stage 8", file: "dsarp/verify/run.py",
         zoom: "verify-code",
-        x: 510, y: 260, w: 220, h: 150,
+        x: 510, y: 350, w: 220, h: 150,
         members: ["verify_plan(plan)", "final_status()", "evidence_level()", "merge_shards()"],
         code:
           "worktree -> rewrite -> javac -> delta debug\n-> measure smells -> git apply --check\n-> build + tests before/after -> reflection gate\n-> japicmp -> re-run Arcan/Designite\ngrade: 0, 1, 2, 3, 4a, 4b, 4c",
         details: "Checks a frozen plan on the real code and grades it. Failures become lessons for the next planning round.",
       },
       {
-        id: "Simulator", kind: "class", title: "Simulator", subtitle: "plan/simulate.py",
-        x: 755, y: 260, w: 220, h: 150,
+        id: "Simulator", kind: "class", title: "Simulator", subtitle: "Whole-repository what-if", file: "dsarp/plan/simulate.py",
+        x: 755, y: 350, w: 220, h: 150,
         members: ["run(ops, smell_type, core)", "target_removed", "new_smells", "predicted_after"],
         code:
           "graph' = apply(ops, package_graph)\nafter = detect_model(graph')\ntarget_removed = group not in after\nnew_smells = after - before (outside group)",
@@ -493,6 +505,7 @@ const BASE_VIEWS = [
       },
     ],
     edges: [
+      { from: "start", to: "Planner", label: "dsarp plan" },
       { from: "PlanModel", to: "RepoFacts", label: "Uses costs" },
       { from: "RepoFacts", to: "AffinityModel", label: "Scores fit" },
       { from: "PlanModel", to: "LinearModel", label: "Builds + solves" },
@@ -501,8 +514,9 @@ const BASE_VIEWS = [
       { from: "Planner", to: "Verifier", label: "Frozen plans" },
       { from: "Search", to: "Simulator", label: "evaluate()" },
       { from: "Planner", to: "Simulator", label: "Scores plans" },
+      { from: "Verifier", to: "end", label: "Writes" },
     ],
-    flow: [3, 0, 1, 2, 4, 6, 7, 5],
+    flow: [0, 4, 1, 2, 3, 5, 7, 8, 6, 9],
   },
 ];
 
@@ -532,4 +546,6 @@ export const KIND_LABEL = {
   class: "Class",
   function: "Function",
   step: "Processing step",
+  start: "Start",
+  end: "End",
 };

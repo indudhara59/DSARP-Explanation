@@ -13,6 +13,8 @@ Source of the explained project: https://github.com/indudhara59/DSARP
 - Four C4 levels, 16 views: click any block marked "open +" and the diagram zooms into that block
   and shows what is inside it (DSARP -> containers -> components -> classes and functions)
 - Zoom back out with the path above the diagram, the level chips or the Zoom out button
+- Every inner view reads from a green Start box (its exact input files) to a dark End box
+  (its exact output files), and every box shows the source file it lives in
 - Detail panel for every element, and an overview of each view you enter
 - "Play data flow" animates the relationships of each level in order
 - Step-by-step worked example with an animated scene, auto play and keyboard arrows

@@ -29,8 +29,14 @@ function NodeDetail({ view, node, onPick, onOpen }) {
     <div className="detail" key={view.id + node.id}>
       <div className={"detail-kind kind-chip-" + node.kind}>{KIND_LABEL[node.kind]}</div>
       <h3>{node.title}</h3>
+      {node.file && (
+        <p className="detail-file">
+          <span>{node.kind === "start" ? "Input" : node.kind === "end" ? "Output" : "File"}</span>
+          {node.file}
+        </p>
+      )}
       {node.tech && <p className="detail-tech">{node.tech}</p>}
-      {!node.tech && (node.kind === "class" || node.kind === "function") && <p className="detail-tech">{node.subtitle}</p>}
+      {(node.kind === "class" || node.kind === "function") && node.subtitle && <p className="detail-tech">{node.subtitle}</p>}
       <p>{node.details}</p>
       {node.bullets && (
         <ul>
@@ -78,7 +84,7 @@ function ViewOverview({ view, parentNode, onPick, onOpen }) {
         <button key={n.id} className="rel" onClick={() => (n.zoom ? onOpen(n) : onPick(n.id))}>
           {n.title}
           {n.zoom && <span className="rel-open">open +</span>}
-          <span className="rel-label">{n.subtitle}</span>
+          <span className="rel-label">{n.file || n.subtitle}</span>
         </button>
       ))}
     </div>
