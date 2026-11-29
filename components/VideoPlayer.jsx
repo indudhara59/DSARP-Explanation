@@ -81,6 +81,8 @@ export default function VideoPlayer({ scenes: SCENES, renderVisual, label, defs,
   const spoken = useRef({ scene: -1, cue: -1 });
   const target = useRef(0);
   const gen = useRef(0); // ignores events of utterances that were cancelled
+  const heard = useRef(false); // the browser's voice has started at least once
+  const mute = useRef(false); // no voice ever started: play on the normal timing
   const voiceRef = useRef(true);
   const tRef = useRef(0);
   tRef.current = t;
@@ -125,6 +127,8 @@ export default function VideoPlayer({ scenes: SCENES, renderVisual, label, defs,
         // when a sentence starts, the picture moves to that sentence
         u.onstart = () => {
           if (my !== gen.current) return;
+          heard.current = true;
+          mute.current = false;
           spoken.current = { scene: i, cue: cue + k };
           holdSince.current = 0;
           const goal = STARTS[i] + SCENES[i].cues[cue + k];
@@ -159,7 +163,7 @@ export default function VideoPlayer({ scenes: SCENES, renderVisual, label, defs,
       setT((v) => {
         const i = sceneAt(v);
         const end = STARTS[i] + SCENES[i].dur;
-        const voice = voiceRef.current;
+        const voice = voiceRef.current && !mute.current;
         // catch up smoothly (4x) when the voice is ahead of the picture
         const fast = voice && target.current > v + 40 && sceneAt(target.current) === i;
         let n = v + dt * (fast ? 4 : 1);
@@ -175,7 +179,8 @@ export default function VideoPlayer({ scenes: SCENES, renderVisual, label, defs,
           } else if (!speechDone.current) limit = end - 1;
           if (n > limit) {
             if (!holdSince.current) holdSince.current = now;
-            if (now - holdSince.current < 15000) n = Math.max(v, limit);
+            if (!heard.current && now - holdSince.current > 2500) mute.current = true;
+            else if (now - holdSince.current < 15000) n = Math.max(v, limit);
           }
         }
         if (n >= TOTAL) {
@@ -196,7 +201,8 @@ export default function VideoPlayer({ scenes: SCENES, renderVisual, label, defs,
   const local = clamp(localMs / scene.dur);
   const timedCue = cueAt(idx, localMs);
   const sp = spoken.current;
-  const cue = playing && voiceOn && canSpeak && sp.scene === idx && sp.cue >= 0 ? sp.cue : timedCue;
+  const synced = playing && voiceOn && canSpeak && !mute.current && sp.scene === idx;
+  const cue = synced && sp.cue >= 0 ? sp.cue : timedCue;
 
   // narration follows the scene
   const lastSpoken = useRef(-1);
@@ -289,7 +295,7 @@ export default function VideoPlayer({ scenes: SCENES, renderVisual, label, defs,
             {out.panel}
             {out.center}
           </div>
-          <div className="sv-caption" style={{ opacity: cue !== timedCue || (playing && voiceOn && canSpeak && sp.scene === idx) ? 1 : Math.min(ease((localMs - SCENES[idx].cues[cue] + 250) / 350), 1 - seg(local, 0.985, 1)) }}>
+          <div className="sv-caption" style={{ opacity: synced ? 1 : Math.min(ease((localMs - SCENES[idx].cues[cue] + 250) / 350), 1 - seg(local, 0.985, 1)) }}>
             <span>{scene.narration[cue]}</span>
           </div>
           <div className="sv-chapter-tag">
