@@ -84,7 +84,7 @@ export const EXAMPLE = {
       id: "s5a",
       stage: "Stage 5a",
       name: "Constraint plans",
-      level: "code",
+      level: "planning",
       node: "PlanModel",
       headline: "The solver picks one move",
       text:
@@ -100,7 +100,7 @@ export const EXAMPLE = {
       id: "s5b",
       stage: "Stage 5b",
       name: "Tree search",
-      level: "code",
+      level: "planning",
       node: "Search",
       headline: "Skipped: the solver plan is already good",
       text:
@@ -115,7 +115,7 @@ export const EXAMPLE = {
       id: "s6",
       stage: "Stage 6",
       name: "Filter and rank",
-      level: "code",
+      level: "planning",
       node: "Planner",
       headline: "Simulated, checked, scored 0.94",
       text:
@@ -145,7 +145,7 @@ export const EXAMPLE = {
       id: "s8",
       stage: "Stage 8",
       name: "Verify",
-      level: "code",
+      level: "planning",
       node: "Verifier",
       headline: "Accepted, removed, detectors agree: grade 4c",
       checks: [

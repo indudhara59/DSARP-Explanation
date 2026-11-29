@@ -41,22 +41,24 @@ function wrapWords(text, maxChars) {
 
 function NodeBox({ node, index, selected, dimmed, onSelect }) {
   const cx = node.x + node.w / 2;
-  const isClass = node.kind === "class";
+  const isClass = node.kind === "class" || node.kind === "function";
   const handleKey = (e) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      onSelect(node.id);
+      onSelect(node);
     }
   };
   return (
     <g
-      className={"c4-node kind-" + node.kind + (selected ? " is-selected" : "") + (dimmed ? " is-dimmed" : "")}
+      className={
+        "c4-node kind-" + node.kind + (node.zoom ? " has-zoom" : "") + (selected ? " is-selected" : "") + (dimmed ? " is-dimmed" : "")
+      }
       style={{ animationDelay: index * 45 + "ms" }}
-      onClick={() => onSelect(node.id)}
+      onClick={() => onSelect(node)}
       onKeyDown={handleKey}
       role="button"
       tabIndex={0}
-      aria-label={node.title + ", " + KIND_LABEL[node.kind]}
+      aria-label={node.title + ", " + KIND_LABEL[node.kind] + (node.zoom ? ", click to go inside" : "")}
     >
       <rect className="c4-box" x={node.x} y={node.y} width={node.w} height={node.h} rx={node.kind === "person" ? 18 : 8} />
       {node.kind === "store" && (
@@ -64,7 +66,7 @@ function NodeBox({ node, index, selected, dimmed, onSelect }) {
       )}
       {node.zoom && (
         <text className="c4-zoom-hint" x={node.x + node.w - 8} y={node.y + node.h - 7} textAnchor="end">
-          zoom +
+          open +
         </text>
       )}
       {isClass ? (
@@ -76,7 +78,7 @@ function NodeBox({ node, index, selected, dimmed, onSelect }) {
             {node.subtitle}
           </text>
           <line className="c4-divider" x1={node.x} x2={node.x + node.w} y1={node.y + 52} y2={node.y + 52} />
-          {node.members.map((m, i) => (
+          {(node.members || []).map((m, i) => (
             <text key={m} className="c4-member" x={node.x + 12} y={node.y + 74 + i * 20}>
               {m}
             </text>

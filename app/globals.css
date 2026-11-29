@@ -381,8 +381,41 @@ a {
   color: var(--muted);
 }
 
-.zoom-enter {
-  animation: zoomIn 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+.diagram-stage {
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.diagram-anim {
+  will-change: transform, opacity;
+}
+
+.diagram-anim.enter-in {
+  animation: enterIn 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.diagram-anim.enter-out {
+  animation: enterOut 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.diagram-anim.leave {
+  animation: leaveZoom 0.46s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+  pointer-events: none;
+}
+
+@keyframes leaveZoom {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(var(--to-scale, 2.5)); }
+}
+
+@keyframes enterIn {
+  from { opacity: 0; transform: scale(var(--from-scale, 0.4)); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes enterOut {
+  from { opacity: 0; transform: scale(var(--from-scale, 2.5)); }
+  to { opacity: 1; transform: none; }
 }
 
 .panel {
@@ -430,6 +463,14 @@ a {
   stroke-width: 3;
 }
 
+.c4-node.has-zoom {
+  cursor: zoom-in;
+}
+
+.c4-node.has-zoom:hover .c4-zoom-hint {
+  text-decoration: underline;
+}
+
 .c4-node.is-selected .c4-box {
   stroke: #f2a623;
   stroke-width: 3.5;
@@ -475,7 +516,10 @@ a {
 .kind-store .c4-box { fill: var(--container); stroke: var(--container); }
 .kind-component .c4-box { fill: var(--component); stroke: var(--component); }
 .kind-external .c4-box { fill: var(--external); stroke: var(--external); }
-.kind-class .c4-box { fill: var(--class); stroke: var(--edge); }
+.kind-class .c4-box,
+.kind-function .c4-box { fill: var(--class); stroke: var(--edge); }
+.kind-function .c4-box { stroke-dasharray: 5 3; }
+.kind-step .c4-box { fill: var(--component); stroke: var(--component); }
 
 .kind-person text,
 .kind-system text,
@@ -485,15 +529,18 @@ a {
   fill: #ffffff;
 }
 
-.kind-component text {
+.kind-component text,
+.kind-step text {
   fill: #0b2e52;
 }
 
-.kind-class text {
+.kind-class text,
+.kind-function text {
   fill: var(--text);
 }
 
-.kind-class .c4-sub {
+.kind-class .c4-sub,
+.kind-function .c4-sub {
   fill: var(--muted);
 }
 
@@ -591,7 +638,39 @@ a {
 .kind-chip-container,
 .kind-chip-store { background: var(--container); }
 .kind-chip-component { background: var(--component); color: #0b2e52; }
-.kind-chip-class { background: var(--surface-2); color: var(--text); }
+.kind-chip-class,
+.kind-chip-function { background: var(--surface-2); color: var(--text); }
+.kind-chip-step { background: var(--component); color: #0b2e52; }
+.kind-chip-overview { background: var(--accent); }
+
+.ov-head {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 16px 0 8px;
+}
+
+.rel-open {
+  float: right;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  text-transform: uppercase;
+}
+
+.level-of {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.level-tab.is-deeper {
+  opacity: 0.55;
+}
+
+.level-tab:disabled {
+  cursor: default;
+}
 
 .detail-tech {
   font-family: var(--mono);

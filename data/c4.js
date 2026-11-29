@@ -1,11 +1,15 @@
 // C4 model of DSARP (Architectural Smell Refactoring Planner).
-// Every level has nodes (boxes) and edges (relationships).
-// Coordinates are in the SVG viewBox of the level.
+// Every view has nodes (boxes) and edges (relationships). A node with `zoom`
+// opens another view when clicked. Coordinates are in the view's SVG viewBox.
 
-export const LEVELS = [
+import { EXTRA_VIEWS } from "./views";
+
+const BASE_VIEWS = [
   {
     id: "context",
     number: 1,
+    crumb: "DSARP in context",
+    parent: null,
     name: "System context",
     question: "Who uses DSARP and which outside systems does it talk to?",
     intro:
@@ -132,6 +136,8 @@ export const LEVELS = [
   {
     id: "container",
     number: 2,
+    crumb: "DSARP",
+    parent: { view: "context", node: "dsarp" },
     name: "Containers",
     question: "What are the runnable parts of DSARP and how do they talk?",
     intro:
@@ -147,6 +153,7 @@ export const LEVELS = [
       },
       {
         id: "web", kind: "container", title: "Web interface", subtitle: "Python stdlib server",
+        zoom: "web",
         tech: "dsarp/web: server, stages, jobs, results, static/",
         x: 215, y: 140, w: 160, h: 90,
         details:
@@ -155,6 +162,7 @@ export const LEVELS = [
       },
       {
         id: "cli", kind: "container", title: "Command line", subtitle: "dsarp <stage>",
+        zoom: "cli",
         tech: "pyproject.toml entry point",
         x: 625, y: 140, w: 160, h: 90,
         details:
@@ -163,6 +171,7 @@ export const LEVELS = [
       },
       {
         id: "jobs", kind: "container", title: "Slurm + Apptainer", subtitle: "Cluster execution",
+        zoom: "jobs",
         tech: "slurm/*_array.sbatch, containers/",
         x: 215, y: 290, w: 160, h: 90,
         details:
@@ -180,6 +189,7 @@ export const LEVELS = [
       },
       {
         id: "extractor", kind: "container", title: "Java extractor", subtitle: "JDK compiler API",
+        zoom: "extractor",
         tech: "java-helpers/extractor, JDK 17+",
         x: 625, y: 290, w: 160, h: 90,
         details:
@@ -188,6 +198,7 @@ export const LEVELS = [
       },
       {
         id: "store", kind: "store", title: "Artifact store", subtitle: "CSV / JSON on disk",
+        zoom: "store",
         tech: "DSARP_DATA, DSARP_WORK",
         x: 420, y: 440, w: 160, h: 90,
         details:
@@ -234,6 +245,8 @@ export const LEVELS = [
   {
     id: "component",
     number: 3,
+    crumb: "Pipeline core",
+    parent: { view: "container", node: "core" },
     name: "Components",
     question: "What is inside the pipeline core, stage by stage?",
     intro:
@@ -244,6 +257,7 @@ export const LEVELS = [
     nodes: [
       {
         id: "detectors", kind: "component", title: "Detector adapters", subtitle: "Stage 0",
+        zoom: "detectors-code",
         tech: "dsarp/detectors/arcan.py, designite.py, model.py",
         x: 30, y: 30, w: 160, h: 84,
         details:
@@ -252,6 +266,7 @@ export const LEVELS = [
       },
       {
         id: "ingest", kind: "component", title: "Ingest", subtitle: "Stage 1 normalize",
+        zoom: "ingest-code",
         tech: "dsarp/ingest.py",
         x: 225, y: 30, w: 160, h: 84,
         details:
@@ -264,6 +279,7 @@ export const LEVELS = [
       },
       {
         id: "program", kind: "component", title: "Program model", subtitle: "Stage 2",
+        zoom: "program-code",
         tech: "dsarp/program.py, align, wiring, history",
         x: 420, y: 30, w: 160, h: 84,
         details:
@@ -272,6 +288,7 @@ export const LEVELS = [
       },
       {
         id: "triage", kind: "component", title: "Triage", subtitle: "Stage 3",
+        zoom: "triage-code",
         tech: "dsarp/triage.py, detect.py",
         x: 615, y: 30, w: 160, h: 84,
         details:
@@ -280,6 +297,7 @@ export const LEVELS = [
       },
       {
         id: "learn", kind: "component", title: "Learned affinity", subtitle: "Stage 4",
+        zoom: "learn-code",
         tech: "dsarp/learn/affinity.py, moves.py",
         x: 810, y: 30, w: 160, h: 84,
         details:
@@ -288,6 +306,7 @@ export const LEVELS = [
       },
       {
         id: "facts", kind: "component", title: "Repo facts + costs", subtitle: "Candidates, costs",
+        zoom: "planning",
         tech: "dsarp/plan/facts.py",
         x: 810, y: 210, w: 160, h: 84,
         details:
@@ -298,13 +317,14 @@ export const LEVELS = [
         id: "generator", kind: "component", title: "Plan model (MILP)", subtitle: "Stage 5a solver",
         tech: "dsarp/plan/generator.py, solver.py",
         x: 615, y: 210, w: 160, h: 84,
-        zoom: "code",
+        zoom: "planning",
         details:
           "Builds a mixed-integer model per group. Variables: x[c,q] placement, d[m] delete dead member, r[e] remove import, i[e] extract interface, E[q,r] package dependency after the plan, b[q,r] allowed remaining edge. The smell must disappear (or what remains is penalised), each class lives in one package and packages cannot grow past 30 classes. Cycles are added lazily, up to 40 rounds.",
         bullets: ["Variants: most_removed, least_change, alternative_k", "budget_50 / budget_25 (epsilon-constraint)", "CP-SAT (default) or HiGHS backend"],
       },
       {
         id: "run", kind: "component", title: "Planner + ranking", subtitle: "Stage 6, 7",
+        zoom: "planning",
         tech: "dsarp/plan/run.py, review, explain",
         x: 420, y: 210, w: 160, h: 84,
         details:
@@ -313,6 +333,7 @@ export const LEVELS = [
       },
       {
         id: "simulate", kind: "component", title: "Simulator + checker", subtitle: "L1 / L2 / L3",
+        zoom: "planning",
         tech: "dsarp/plan/simulate.py, checks.py",
         x: 225, y: 210, w: 160, h: 84,
         details:
@@ -321,6 +342,7 @@ export const LEVELS = [
       },
       {
         id: "search", kind: "component", title: "Tree search + LLM", subtitle: "Stage 5b",
+        zoom: "planning",
         tech: "dsarp/search/mcts.py, actions.py, llm.py",
         x: 30, y: 210, w: 160, h: 84,
         details:
@@ -329,6 +351,7 @@ export const LEVELS = [
       },
       {
         id: "verify", kind: "component", title: "Verifier", subtitle: "Stage 8",
+        zoom: "verify-code",
         tech: "dsarp/verify/ workspace, rewrite, compile, debug, build, run",
         x: 420, y: 390, w: 160, h: 84,
         details:
@@ -361,6 +384,7 @@ export const LEVELS = [
       },
       {
         id: "evaluate", kind: "component", title: "Evaluation", subtitle: "Thesis evidence",
+        zoom: "evaluate-code",
         tech: "dsarp/evaluate/ harness, baselines, history, rating",
         x: 30, y: 390, w: 160, h: 84,
         details:
@@ -390,8 +414,10 @@ export const LEVELS = [
     flow: [0, 1, 2, 3, 5, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
   },
   {
-    id: "code",
+    id: "planning",
     number: 4,
+    crumb: "Planning classes",
+    parent: { view: "component", node: "generator" },
     name: "Code",
     question: "Which classes do the planning, and how?",
     intro:
@@ -433,6 +459,7 @@ export const LEVELS = [
       },
       {
         id: "AffinityModel", kind: "class", title: "AffinityModel", subtitle: "learn/affinity.py",
+        zoom: "learn-code",
         x: 20, y: 260, w: 220, h: 150,
         members: ["features, coef, intercept", "mean, std", "fit(df), score(f)", "evaluate(df, folds=5)"],
         code:
@@ -449,6 +476,7 @@ export const LEVELS = [
       },
       {
         id: "Verifier", kind: "class", title: "Verifier", subtitle: "verify/run.py",
+        zoom: "verify-code",
         x: 510, y: 260, w: 220, h: 150,
         members: ["verify_plan(plan)", "final_status()", "evidence_level()", "merge_shards()"],
         code:
@@ -478,6 +506,22 @@ export const LEVELS = [
   },
 ];
 
+export const VIEWS = Object.fromEntries([...BASE_VIEWS, ...EXTRA_VIEWS].map((v) => [v.id, v]));
+
+export const ROOT_VIEW = "context";
+
+// Path of views from the root to `id`, following each view's parent.
+// Each entry: { view, from } where `from` is the node opened in the previous view.
+export function pathTo(id) {
+  const chain = [];
+  let cur = VIEWS[id];
+  while (cur) {
+    chain.unshift(cur);
+    cur = cur.parent ? VIEWS[cur.parent.view] : null;
+  }
+  return chain.map((v, i) => ({ view: v.id, from: i === 0 ? null : v.parent.node }));
+}
+
 export const KIND_LABEL = {
   person: "Person",
   system: "Software system",
@@ -486,4 +530,6 @@ export const KIND_LABEL = {
   store: "Container: data store",
   component: "Component",
   class: "Class",
+  function: "Function",
+  step: "Processing step",
 };

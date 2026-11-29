@@ -78,8 +78,9 @@ export default function Home() {
       <section className="c4-legend">
         <h2>How to read this page</h2>
         <p className="muted">
-          The C4 model describes software at four zoom levels. Start at level 1 and zoom in. Each level answers one
-          question, and every box is clickable.
+          The C4 model describes software at four zoom levels. Start at level 1 and click a block marked "open +" to go
+          inside it: DSARP opens its containers, a container opens its components, and a component opens its classes
+          and functions. Use the path above the diagram to zoom back out.
         </p>
         <div className="legend-grid">
           {C4_LEVELS.map(([n, name, text]) => (

@@ -10,8 +10,10 @@ Source of the explained project: https://github.com/indudhara59/DSARP
 
 ## Features
 
-- Four C4 levels with clickable SVG diagrams and a detail panel for every element
-- Zoom in and out between levels, breadcrumb navigation
+- Four C4 levels, 16 views: click any block marked "open +" and the diagram zooms into that block
+  and shows what is inside it (DSARP -> containers -> components -> classes and functions)
+- Zoom back out with the path above the diagram, the level chips or the Zoom out button
+- Detail panel for every element, and an overview of each view you enter
 - "Play data flow" animates the relationships of each level in order
 - Step-by-step worked example with an animated scene, auto play and keyboard arrows
 - "Show in the C4 diagram" links each example step to the element that performs it
@@ -57,11 +59,13 @@ components/
   Walkthrough.jsx  animated worked example
   geometry.js      edge routing helpers
 data/
-  c4.js            all C4 elements, relationships and descriptions
+  c4.js            context, container, pipeline components and planning classes views
+  views.js         inner views of each container and each pipeline component
   example.js       worked example steps
 ```
 
-To change any text or add an element, edit `data/c4.js` or `data/example.js`.
+To change any text or add an element, edit `data/c4.js`, `data/views.js` or `data/example.js`.
+Give a node `zoom: "<view id>"` to make it open another view.
 
 ## Note on the example
 
