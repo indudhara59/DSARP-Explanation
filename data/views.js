@@ -71,7 +71,7 @@ export const EXTRA_VIEWS = [
     parent: { view: "container", node: "web" },
     question: "How does the web interface drive the pipeline?",
     intro:
-      "Read it from the green Start box down to the dark End box. dsarp serve starts a small server written only with the Python standard library. The browser page talks to it with an access token; the server turns form choices into the same stage commands the CLI runs, starts them, and renders the files each stage wrote.",
+      "Read it from the blue Start box down to the dark End box. dsarp serve starts a small server written only with the Python standard library. The browser page talks to it with an access token; the server turns form choices into the same stage commands the CLI runs, starts them, and renders the files each stage wrote.",
     boundaryLabel: "Web interface [container]  dsarp/web/",
     rows: [[null, "start", null], [null, "ui", null], [null, "server", null], ["stages", "jobs", "results"], [null, "end", null]],
     nodes: {
