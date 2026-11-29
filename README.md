@@ -26,7 +26,8 @@ Source of the explained project: https://github.com/indudhara59/DSARP
 - "Play data flow" animates the relationships of each level in order
 - Step-by-step worked example with an animated scene, auto play and keyboard arrows
 - "Show in the C4 diagram" links each example step to the element that performs it
-- Indigo and amber colour theme in light and dark mode, responsive layout, reduced-motion support
+- Apple-style design (system font, frosted top bar, pill buttons, white tiles) with a light/dark toggle that
+  remembers the choice; follows the system setting until you pick one. Responsive, reduced-motion support
 
 ## Tech
 
@@ -64,6 +65,7 @@ app/
   globals.css      styles and animations
 components/
   NavBar.jsx       top navigation shared by both pages
+  ThemeToggle.jsx  light / dark toggle (saved in localStorage)
   Home.jsx         page sections (hero, legend, decisions, grades)
   StagesPage.jsx   the stages-in-depth page
   Explorer.jsx     C4 level tabs, zoom, data-flow animation, detail panel

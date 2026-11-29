@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ThemeToggle from "./ThemeToggle";
 
 export default function NavBar({ active }) {
   return (
@@ -18,6 +19,7 @@ export default function NavBar({ active }) {
           <a href="https://github.com/indudhara59/DSARP" className="topnav-gh">
             Source code
           </a>
+          <ThemeToggle />
         </nav>
       </div>
     </header>
