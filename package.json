@@ -1,0 +1,19 @@
+{
+  "name": "dsarp-explanation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive C4 model explanation of DSARP, the architectural smell refactoring planner",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "^14.2.32",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "engines": {
+    "node": ">=18.17"
+  }
+}
