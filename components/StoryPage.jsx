@@ -14,8 +14,9 @@ export default function StoryPage() {
             <p className="eyebrow">Watch a smell</p>
             <h1>One large smell, start to finish</h1>
             <p className="lead">
-              The biggest package cycle in Apache Tika: 119 reported cycles across 17 packages of tika-core. Press play to
-              watch DSARP detect, group, plan, rank, explain and verify it, stage by stage.
+              The biggest package cycle in Apache Tika: 119 reported cycles across 17 packages of tika-core. Press play for a
+              narrated walkthrough of about nine minutes: a voice explains every stage while the animation shows what DSARP
+              does to this smell, with subtitles and a full transcript.
             </p>
           </div>
         </header>
@@ -25,7 +26,7 @@ export default function StoryPage() {
           <p className="story-note">
             Every number comes from running DSARP on Apache Tika at commit <code>697d7c0</code>: stages 1 to 7, and the
             compiler check of stage 8 (<code>dsarp verify --build none</code>). The project's Maven build and tests were not
-            run here, so the plan is graded level 1. Keys: space to play or pause, arrow keys to skip 5 seconds.
+            run here, so the plan is graded level 1. Narration uses your browser's built-in speech; the speaker button turns it off. Keys: space to play or pause, arrow keys to skip 5 seconds.
           </p>
           <div className="story-links">
             <Link className="btn" href="/stages">Every stage in depth</Link>
