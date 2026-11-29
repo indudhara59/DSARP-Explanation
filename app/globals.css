@@ -2697,3 +2697,38 @@ h3 {
   .pv-step code { font-size: 10px; }
   .pv-grades li { grid-template-columns: 26px 1fr; padding: 3px 8px; }
 }
+
+/* ===== detailed video diagrams ===== */
+.pv-tabs { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 14px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); flex-wrap: wrap; }
+.pv-tabs button { border: 0; background: transparent; color: var(--text); padding: 8px 16px; border-radius: 99px; font: inherit; font-size: 14px; cursor: pointer; }
+.pv-tabs button.is-active { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.pv-formula { margin-bottom: 1cqw; padding: 0.8cqw 1cqw; border-radius: 0.8cqw; background: rgba(10, 132, 255, 0.12); color: #f5f5f7; font-family: var(--mono); font-size: 1.05cqw; line-height: 1.5; }
+.dg-box { stroke-width: 2.5; }
+.dg-box-label { font-size: 16px; font-weight: 700; }
+.dg-note { fill: #aeaeb2; font-size: 14px; }
+.dg-link { fill: none; stroke-width: 3; stroke-linecap: round; }
+.dg-link.is-gone { stroke-dasharray: 8 6; }
+.dg-dot { stroke: rgba(0, 0, 0, 0.35); stroke-width: 2; }
+.dg-dot-label { fill: #f5f5f7; font-size: 14px; font-weight: 600; font-family: var(--mono); }
+.dg-card { fill: #1f1f22; stroke: #3a3a3c; stroke-width: 1.5; }
+.dg-card.is-hl { fill: #23232a; stroke: #0a84ff; stroke-width: 2.5; }
+.dg-card-title { fill: #f5f5f7; font-size: 17px; font-weight: 700; }
+.dg-card-sub { fill: #aeaeb2; font-size: 14px; }
+.dg-token { stroke: rgba(0, 0, 0, 0.4); stroke-width: 2; filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.25)); }
+.dg-token-label { fill: #000; font-size: 13px; font-weight: 800; }
+.dg-axis { fill: #aeaeb2; font-size: 15px; font-weight: 600; }
+.dg-axisline { stroke: #636366; stroke-width: 2; }
+.dg-cell { fill: #1f1f22; stroke: #3a3a3c; stroke-width: 1.5; }
+.dg-cell-text { fill: #636366; font-size: 18px; font-weight: 700; font-family: var(--mono); }
+.dg-cell-text.is-on { fill: #000; }
+.dg-orbit { fill: none; stroke: #3a3a3c; stroke-width: 3; stroke-dasharray: 10 8; }
+.dg-big { fill: #f5f5f7; font-size: 28px; font-weight: 700; }
+.dg-pt-label { fill: #f5f5f7; font-size: 15px; font-weight: 600; }
+.dg-layer-tag { font-size: 30px; font-weight: 800; }
+.dg-bar-val { fill: #f5f5f7; font-size: 15px; font-weight: 600; font-family: var(--mono); }
+.dg-chain-num { fill: #000; font-size: 14px; font-weight: 800; }
+.dg-bracket { fill: none; stroke-width: 3; }
+@media (max-width: 760px) {
+  .pv-formula { font-size: 10px; padding: 6px 8px; }
+  .pv-tabs button { padding: 6px 12px; font-size: 13px; }
+}

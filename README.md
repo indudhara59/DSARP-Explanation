@@ -10,8 +10,14 @@ Source of the explained project: https://github.com/indudhara59/DSARP
 
 ## Pages
 
-- `/pipeline` The pipeline in simple words: a narrated video (about 7.5 minutes) that explains every stage in plain
-  language with everyday comparisons, on an animated map of the stages. Voice, subtitles and a transcript.
+- `/pipeline` The pipeline in simple words, two narrated videos:
+  - Detailed (about 23 minutes, 41 chapters in 11 parts): every smell type (cycles, hubs, unstable dependencies, god
+    components, feature concentration, scattered functionality, class-level smells, dense structure), how triage
+    decides, groups and ranks, learned affinity, the planning toolbox and costs, the solver's model and lazy cycles,
+    trade-off plans, the fix for each smell type, tree search, the four levels of checking, the score and benefit per
+    smell, how the best plan is chosen, how the steps are written, verification with delta debugging and grades, and
+    the evaluation.
+  - Short overview (about 7.5 minutes): the ten stages with everyday comparisons on an animated map.
 - `/` Architecture: the interactive C4 model
 - `/story` Watch a smell: a narrated video walkthrough of the largest package cycle in Apache Tika (17 packages,
   119 reported cycles) through every stage, with real numbers from running DSARP on Tika at commit 697d7c0

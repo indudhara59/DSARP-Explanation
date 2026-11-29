@@ -53,7 +53,16 @@ function pickVoice() {
 }
 
 // ================= player =================
-export default function VideoPlayer({ scenes: SCENES, renderVisual, label, defs }) {
+export default function VideoPlayer({ scenes: SCENES, renderVisual, label, defs, mobileViewBox = "0 20 770 650" }) {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return undefined;
+    const mq = window.matchMedia("(max-width: 760px)");
+    const on = () => setNarrow(mq.matches);
+    on();
+    mq.addEventListener ? mq.addEventListener("change", on) : mq.addListener(on);
+    return () => (mq.removeEventListener ? mq.removeEventListener("change", on) : mq.removeListener(on));
+  }, []);
   const { STARTS, TOTAL } = useMemo(() => buildTimeline(SCENES), [SCENES]);
   const sceneAt = (x) => sceneAtIn(SCENES, STARTS, x);
   const cueAt = (i, ms) => cueAtIn(SCENES, i, ms);
@@ -224,7 +233,7 @@ export default function VideoPlayer({ scenes: SCENES, renderVisual, label, defs 
     <div className="sv-wrap">
       <div className="sv-player" ref={box}>
         <div className="sv-screen" onClick={() => (playing ? pause() : play())}>
-          <svg viewBox="0 0 1280 720" className="sv-svg" role="img" aria-label={label}>
+          <svg viewBox={narrow && mobileViewBox ? mobileViewBox : "0 0 1280 720"} className="sv-svg" role="img" aria-label={label}>
             <defs>
               <marker id="sv-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
                 <path d="M1 1L9 5L1 9z" fill="context-stroke" />
