@@ -10,6 +10,9 @@ export default function NavBar({ active }) {
           DSARP explained
         </Link>
         <nav className="topnav-links" aria-label="Pages">
+          <Link href="/pipeline" className={active === "pipeline" ? "is-active" : ""}>
+            Pipeline in simple words
+          </Link>
           <Link href="/" className={active === "architecture" ? "is-active" : ""}>
             Architecture (C4)
           </Link>

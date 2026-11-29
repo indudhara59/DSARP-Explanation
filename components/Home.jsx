@@ -71,6 +71,7 @@ export default function Home() {
           </p>
           <div className="hero-actions">
             <a className="btn btn-primary" href="#explorer">Explore the architecture</a>
+            <Link className="btn" href="/pipeline">The pipeline in simple words</Link>
             <Link className="btn" href="/story">Watch a smell</Link>
             <Link className="btn" href="/stages">Every stage in depth</Link>
           </div>

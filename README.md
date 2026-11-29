@@ -10,10 +10,12 @@ Source of the explained project: https://github.com/indudhara59/DSARP
 
 ## Pages
 
+- `/pipeline` The pipeline in simple words: a narrated video (about 7.5 minutes) that explains every stage in plain
+  language with everyday comparisons, on an animated map of the stages. Voice, subtitles and a transcript.
 - `/` Architecture: the interactive C4 model
-- `/story` Watch a smell: a video-like, animated walkthrough of the largest package cycle in Apache Tika (17 packages,
+- `/story` Watch a smell: a narrated video walkthrough of the largest package cycle in Apache Tika (17 packages,
   119 reported cycles) through every stage, with real numbers from running DSARP on Tika at commit 697d7c0
-  (stages 1-7 and the compiler check of stage 8). Play, pause, scrub, chapters, speed, full screen.
+  (stages 1-7 and the compiler check of stage 8). Narration, subtitles, transcript, chapters, speed, full screen.
 - `/stages` Stages in depth: every stage (0, 1, 2, 3, 4, 5a, 5b, 6, 7, 8, 9) step by step, with its commands,
   source files, inputs, outputs, rules, constants, formulas, options and caveats, written from the DSARP source code.
   Each stage links to its C4 view (`/#view=<view id>`).
