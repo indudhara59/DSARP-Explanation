@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import NavBar from "./NavBar";
 import Explorer from "./Explorer";
 import Walkthrough from "./Walkthrough";
 
@@ -43,6 +45,17 @@ const C4_LEVELS = [
 export default function Home() {
   const [target, setTarget] = useState(null);
 
+  // Deep link from the stages page: /#view=<view id>
+  useEffect(() => {
+    const m = window.location.hash.match(/^#view=([\w-]+)/);
+    if (!m) return;
+    setTarget({ level: m[1], node: null, t: Date.now() });
+    setTimeout(() => {
+      const el = document.getElementById("explorer");
+      if (el) el.scrollIntoView({ block: "start" });
+    }, 50);
+  }, []);
+
   const locate = (t) => {
     setTarget(t);
     const el = document.getElementById("explorer");
@@ -50,6 +63,8 @@ export default function Home() {
   };
 
   return (
+    <>
+    <NavBar active="architecture" />
     <main>
       <header className="hero">
         <div className="hero-inner">
@@ -64,6 +79,7 @@ export default function Home() {
           <div className="hero-actions">
             <a className="btn btn-primary" href="#explorer">Explore the architecture</a>
             <a className="btn" href="#example">Follow the example</a>
+            <Link className="btn" href="/stages">Every stage in depth</Link>
           </div>
           <div className="chips">
             <span className="chip">Stages 0 to 9</span>
@@ -138,5 +154,6 @@ export default function Home() {
         </p>
       </footer>
     </main>
+    </>
   );
 }
