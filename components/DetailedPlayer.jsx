@@ -218,6 +218,25 @@ const CLASSLEVEL = {
   ],
 };
 
+const HOLDER = {
+  boxes: [
+    { id: "C", label: "class Client", x: 190, y: 250, w: 240, h: 170 },
+    { id: "O", label: "class Owner", x: 560, y: 250, w: 240, h: 170 },
+    { id: "H", label: "new OwnerConstants", x: 560, y: 520, w: 260, h: 130, showAfter: true, tone: "good" },
+  ],
+  dots: [
+    { id: "c1", x: 190, y: 270, label: "parse()" },
+    { id: "o1", x: 520, y: 270, label: "run()" },
+    { id: "k", x: 620, y: 290, label: "MAX_SIZE", tone: "warn", to: { x: 560, y: 535, tone: "good" } },
+  ],
+  links: [
+    { a: "c1", b: "k", life: "before", bend: -0.15 },
+    { a: "o1", b: "c1", tone: "base", bend: -0.15 },
+    { a: "c1", b: "k", life: "after" },
+    { a: "o1", b: "k", life: "after" },
+  ],
+};
+
 const MERGE2 = {
   boxes: [
     { id: "A", label: "package A", x: 200, y: 330, w: 260, h: 220 },
@@ -291,7 +310,7 @@ const SCENES = [
         <div className="sv-titlecard" style={{ opacity: ease(seg(p, 0, 0.1)) * (1 - seg(p, 0.94, 1)) }}>
           <div className="sv-kicker">DSARP, the detailed version</div>
           <h2>Every smell, every algorithm, and how the best fix is chosen</h2>
-          <p>11 parts · simple words · about 23 minutes · use the chapters below to jump</p>
+          <p>11 parts · simple words · about 30 minutes · updated for DSARP 0.18.6</p>
         </div>
       ),
     }),
@@ -363,7 +382,7 @@ const SCENES = [
           { badge: "2", t: "Program model", s: "DSARP's own map of the code" },
           { badge: "3", t: "Triage", s: "keep, group, rank, quick fixes" },
           { badge: "4", t: "Learned affinity", s: "where does a class belong?" },
-          { badge: "5", t: "Plans (solver + search)", s: "which steps remove the smell?" },
+          { badge: "5", t: "Plans (solver, search, more planners)", s: "which steps remove the smell?" },
           { badge: "6", t: "Simulate and rank", s: "test plans in memory, pick the best" },
           { badge: "7-9", t: "Explain · Verify · Evaluate", s: "steps, proof on real code, evidence" },
         ]}
@@ -1048,6 +1067,34 @@ const SCENES = [
     )
   ),
 
+  S(
+    "6 Per smell",
+    "Constants holder and injection",
+    [
+      "Two more class-level tools.",
+      "Sometimes two classes depend on each other only because both use the same constants, like a maximum size.",
+      "Moving the constants to one side would only turn the dependency around. So DSARP moves them into a new class next to their owner, for example Owner Constants, which depends on nothing. Both classes use the new class, and the dependency between them disappears. Public constants keep a deprecated alias in the old place, so nothing breaks for users.",
+      "The second tool is a safety check for interfaces. When a class is created by a dependency injection container, an extracted interface only works if the container finds classes by type. If the container is configured by hand, the step is blocked, with that reason.",
+    ],
+    (p) => <Morph spec={HOLDER} show={seg(p, 0.05, 0.3)} m={morphAt(p, 0.35, 0.55)} />,
+    (p) => (
+      <Panel kicker="Part 6 · Class-level tools (0.16)" title="Constants holder, injection check">
+        <List
+          p={p}
+          a={0.1}
+          step={0.12}
+          items={[
+            ["Constants holder: shared constants move into <Owner>Constants", "good"],
+            "The holder depends on nothing: the dependency disappears instead of turning around",
+            "Public constants keep a @Deprecated alias: no API break",
+            "Injection-aware inversion: @Inject / @Autowired only if the container finds beans by type",
+            "Import removal keeps {@link Name} working with the qualified name",
+          ]}
+        />
+      </Panel>
+    )
+  ),
+
   // ===== Part 7: search =====
   S(
     "7 Search",
@@ -1113,6 +1160,241 @@ const SCENES = [
             ["Only valid candidates, only if the score improves", "good"],
             "Greedy repair for other smell types: drop a step while the score improves",
             "Removes steps that cause new smells or blocked checks",
+          ]}
+        />
+      </Panel>
+    )
+  ),
+
+  S(
+    "7 Planners",
+    "The Pareto planner",
+    [
+      "Version 0.16 added more planners. They all work the same way: they only propose steps, and the simulation decides.",
+      "The first is the Pareto planner. It collects every step any planner proposed for the group into one pool, and simulates each step alone. A step that is blocked, or creates a new smell on its own, is left out.",
+      "Then CP-SAT chooses a set of steps: the most benefit for a change budget.",
+      "The set is simulated on the whole repository. If it creates a new smell, delta debugging on the simulator finds the smallest group of steps responsible, and that group becomes a new rule: not all of these together. Then the solver chooses again.",
+      "This is called logic-based Benders decomposition. Every plan it returns was simulated without new smells.",
+    ],
+    (p) => (
+      <Loop
+        p={p}
+        round={5}
+        steps={[
+          { t: "Step pool", s: "steps of all planners, ≤ 40" },
+          { t: "CP-SAT chooses a set", s: "most benefit for the budget" },
+          { t: "Simulate the set", s: "whole repository" },
+          { t: "New smell? Cut it", s: "smallest culprit: not all together" },
+        ]}
+      />
+    ),
+    (p) => (
+      <Panel kicker="Part 7 · Stage 5c · Pareto planner" title="Choose, simulate, cut, repeat">
+        <List
+          p={p}
+          a={0.08}
+          step={0.12}
+          items={[
+            "Pool: every proposed step, one per element",
+            "Single steps that are blocked or make a new smell: left out",
+            "Master: CP-SAT (or HiGHS) picks a set",
+            "Failing set → smallest culprit becomes a no-good cut",
+            ["Every returned plan is clean in the simulation", "good"],
+          ]}
+        />
+      </Panel>
+    )
+  ),
+  S(
+    "7 Planners",
+    "Three clean plans",
+    [
+      "The Pareto planner returns three plans, a small trade-off front.",
+      "Pareto max removes the most smell without new smells. Pareto mid uses at most half of that change. Pareto min is the smallest clean change.",
+      "Here are the real plans for the largest cycle in Apache Tika. The red plans remove more, but create new smells. The green Pareto plans are smaller, and clean.",
+    ],
+    (p) => (
+      <g>
+        <Scatter
+          p={seg(p, 0.35, 1)}
+          xLabel="normalised cost of the change →"
+          yLabel="smell left →"
+          points={[
+            { x: 0.697, y: 0.468, label: "most_removed: 3.3 new smells", tone: "bad", at: 0.1, anchor: "end", lx: -18 },
+            { x: 0.53, y: 0.632, label: "budget_50: 4.5 new", tone: "bad", at: 0.18, anchor: "end", lx: -18 },
+            { x: 0.263, y: 0.755, label: "pareto_max", tone: "good", at: 0.35, big: true },
+            { x: 0.134, y: 0.836, label: "pareto_mid", tone: "good", at: 0.45, anchor: "end", lx: -18 },
+            { x: 0.0005, y: 0.959, label: "pareto_min", tone: "good", at: 0.55, ly: -16 },
+          ]}
+        />
+      </g>
+    ),
+    (p) => (
+      <Panel kicker="Part 7 · Stage 5c · Pareto front" title="max, mid, min">
+        <div className="sv-fname" style={appear(p, 0.3)}>chart: Apache Tika, largest cycle group, real run with version 0.18.6</div>
+        <List
+          p={p}
+          a={0.1}
+          step={0.12}
+          items={[
+            "pareto_max: most smell removed, no new smell",
+            "pareto_mid: at most half of that change",
+            "pareto_min: the smallest clean change",
+            ["Tika: pareto_max = 6 steps, benefit 0.25, score 0.157", "good"],
+            "Up to 60 simulations per group (--pareto-evals)",
+          ]}
+        />
+      </Panel>
+    )
+  ),
+  S(
+    "7 Planners",
+    "Community, beam and LNS",
+    [
+      "Three more planners work on the same pool of steps.",
+      "Community detection groups the classes of a smell by their dependencies and co-changes, with the Louvain method. Classes that must stay act as anchors. Classes that sit in the wrong community's package become move candidates.",
+      "Beam search builds plans step by step, and keeps only the best few partial plans at every depth.",
+      "Large neighbourhood search starts from the best plan, frees the steps of one package at a time, and lets the exact solver choose them again.",
+      "When independent planners agree on a step, DSARP's confidence in it goes up.",
+    ],
+    (p) => (
+      <Catalog
+        p={p}
+        cols={1}
+        w={660}
+        h={92}
+        start={0.15}
+        step={0.18}
+        items={[
+          { title: "Community detection (Louvain)", sub: "dependency + co-change graph; anchors stay; up to 30 move candidates (Tika: 30)", tone: "cyan" },
+          { title: "Beam search", sub: "build step by step, keep the best partial plans by simulated score", tone: "purple" },
+          { title: "Large neighbourhood search (LNS)", sub: "free one package's steps, re-choose them exactly", tone: "warn" },
+          { title: "No evolutionary algorithm", sub: "deterministic; NSGA-II stays a comparison baseline", tone: "muted" },
+        ]}
+      />
+    ),
+    (p) => (
+      <Panel kicker="Part 7 · Stage 5c · More planners" title="Independent ideas, one judge">
+        <List p={p} a={0.15} items={["All three only propose steps", "The same simulation and checks decide", ["Agreement between planners raises confidence", "good"]]} />
+      </Panel>
+    )
+  ),
+  S(
+    "7 Planners",
+    "The cycle breaker",
+    [
+      "Version 0.18 added the cycle breaker.",
+      "The detectors report cycles one by one, and most of them are small. But triage plans all cycles of one strongly connected component as one big group. A plan can shrink the group a little, while hardly removing any cycle the detectors would report.",
+      "So the cycle breaker plans against the detector's cycles themselves. For every dependency inside a target cycle it builds cuts: move up to three classes behind it, or remove up to four class dependencies behind it with class-level steps.",
+      "A solver then chooses cuts to remove as many target cycles as possible, then with the least change. The simulation checks every choice, and what fails becomes a new rule, like in the Pareto planner.",
+    ],
+    (p) => (
+      <Chain
+        p={p}
+        a={0.1}
+        b={0.92}
+        items={[
+          { t: "Targets", s: "every detector cycle of the group (Tika: 106; 13 not reproduced)" },
+          { t: "Cuts per dependency", s: "move ≤ 3 classes, or remove ≤ 4 class dependencies (Tika: 55 cuts)" },
+          { t: "Master (CP-SAT)", s: "z per target ≤ sum of cut dependencies on its cycles" },
+          { t: "Max cycles removed, then min change", s: "public API limit, one change per element" },
+          { t: "Benders on the simulation", s: "cycle left → add it; new smell → no-good + repair" },
+          { t: "break_max, break_mid, break_min", s: "most removed · half the change · smallest", tone: "good" },
+        ]}
+      />
+    ),
+    (p) => (
+      <Panel kicker="Part 7 · Stage 5c · Cycle breaker (0.18)" title="The detectors' cycles, one by one">
+        <List
+          p={p}
+          a={0.1}
+          step={0.12}
+          items={[
+            "Targets checked on what the detector saw (with tests if only via tests)",
+            "Never: changing tests, moving widely used API, crossing build modules",
+            "A cut that brings back a removed dependency is learnt as a conflict",
+            ["Struts, 41-package group: 2 → about 20 cycles removed, 90 made smaller", "good"],
+          ]}
+        />
+      </Panel>
+    )
+  ),
+  S(
+    "7 Planners",
+    "Counting detector smells",
+    [
+      "Every plan of a cycle group now records how many of the group's detector smells it removes completely, and how many it makes smaller.",
+      "Here are the real numbers for Tika's largest cycle group, with 106 detector cycles.",
+      "Break max removes eight of them completely, and makes fifty four smaller, without any new smell. Most removed also removes eight, but it creates new smells, so it cannot be recommended.",
+    ],
+    (p) => (
+      <g>
+        <Bars
+          p={seg(p, 0.3, 1)}
+          scale={26}
+          x0={300}
+          items={[
+            { label: "break_max (9 steps)", v: 8, text: "8 · 54 smaller · clean" },
+            { label: "most_removed (31)", v: 8, text: "8 · new smells" },
+            { label: "break_mid (3)", v: 6, text: "6 · clean" },
+            { label: "pareto_max (6)", v: 4, text: "4 · clean" },
+            { label: "merge translate (3)", v: 1, text: "1 · clean" },
+            { label: "pareto_mid (4)", v: 0.05, text: "0" },
+          ]}
+        />
+      </g>
+    ),
+    (p) => (
+      <Panel kicker="Part 7 · Stage 5c · Detector smells" title="Removed, smaller or present">
+        <div className="sv-fname" style={appear(p, 0.3)}>chart: detector cycles removed completely, of 106, Apache Tika (real run)</div>
+        <List
+          p={p}
+          a={0.15}
+          items={[
+            "Each plan: detector smells removed completely and made smaller",
+            "Shown in plans.json, report.md and the HTML report",
+            ["This count decides first when choosing the winner (part 8)", "good"],
+          ]}
+        />
+      </Panel>
+    )
+  ),
+  S(
+    "7 Planners",
+    "Joint planning and relaxation",
+    [
+      "Two more helpers for groups that are still without a plan.",
+      "Joint planning: groups of the same smell type that share elements are planned together, and a joint plan is offered to every group it helps.",
+      "And the relaxation analysis. DSARP finds the smallest sets of its own rules that would have to be relaxed for a plan to be acceptable, and shows that plan as conditional. It is never recommended, but it tells the developer exactly what stands in the way. Lessons from failed verifications are never relaxed.",
+    ],
+    (p) => (
+      <Catalog
+        p={p}
+        cols={1}
+        w={660}
+        h={70}
+        start={0.32}
+        step={0.1}
+        items={[
+          { title: "min_benefit", sub: "accept a smaller improvement than the minimum", tone: "warn" },
+          { title: "side_effects", sub: "accept new or worse smells elsewhere", tone: "bad" },
+          { title: "api_limit", sub: "accept more public API changes than the limit", tone: "purple" },
+          { title: "safety_rules", sub: "accept steps a safety rule blocks (constructors, injection, ...)", tone: "bad" },
+          { title: "frozen_api", sub: "move widely used public API (with deprecated stubs)", tone: "muted" },
+        ]}
+      />
+    ),
+    (p) => (
+      <Panel kicker="Part 7 · Stage 5c · Joint + relaxation" title="When there is still no plan">
+        <List
+          p={p}
+          a={0.1}
+          step={0.12}
+          items={[
+            "Joint: same smell type, shared elements, up to 8 groups together",
+            "Relaxation: smallest sets of rules, up to three at a time",
+            ["Shown as conditional if_relaxed_* plans, never recommended", "bad"],
+            "Lessons from failed verifications are never relaxed",
           ]}
         />
       </Panel>
@@ -1186,7 +1468,8 @@ const SCENES = [
     [
       "Level four gives each plan one number.",
       "It starts with the benefit: one if the target smell is gone. If the smell only shrank, the benefit is the share that was fixed, times 0.9, so a partial fix never looks like a full one.",
-      "Then it subtracts: 0.25 for every new smell, a part for the size of the change, small penalties for members made public and for broken API, for classes that failed in earlier runs, and for code that no test covers.",
+      "Then it subtracts: 0.25 for every new smell, and a new cycle weighs more the bigger it is. A smell that already existed and only gets a little worse is not counted as new: it costs in proportion to how much worse it gets.",
+      "It also subtracts a part for the size of the change, and small penalties for members made public, for broken API, for classes that failed in earlier runs, and for code that no test covers.",
       "Smells removed by the way add a small bonus.",
     ],
     (p) => (
@@ -1209,7 +1492,7 @@ const SCENES = [
         <Formula p={p} at={0.1}>
           score = benefit − 0.25 × new smells + 0.05 × side fixes − 0.30 × cost share − 0.01 × made public − 0.20 × API share − 0.15 × risky − 0.10 × uncovered
         </Formula>
-        <List p={p} a={0.55} items={["Benefit: 1.0 if gone, else share fixed × 0.9", "Every part is stored, so weights can be tested later"]} />
+        <List p={p} a={0.55} items={["Benefit: 1.0 if gone, else share fixed × 0.9", "New cycle: 1 + size/10 (≤ 3); worse existing smell: its relative increase (≤ 1)", "Every part is stored, so weights can be tested later"]} />
         <div className="sv-fname" style={appear(p, 0.05)}>example numbers, for illustration</div>
       </Panel>
     )
@@ -1251,38 +1534,41 @@ const SCENES = [
     "8 Choose",
     "Picking the winner",
     [
-      "Now the recommendation. The winner is the plan with the highest score that is not blocked, that actually helps, with a benefit above zero, and that has a score above zero.",
-      "Lessons from earlier runs can block steps that failed before.",
-      "If no plan qualifies, the group gets no recommendation, and the report explains why, with numbers.",
-      "Each recommendation has a confidence level, based on how often this kind of plan was verified before, and how many planners agreed on its steps.",
-      "Optionally, a language model can review the plan as an architect. It can reject steps, but never add or change them.",
+      "Now the recommendation.",
+      "First, which plans are acceptable? A plan must not be blocked. Then it is acceptable if it removes at least one detector smell completely, without new smells and within the API limit. Or if it removes at least a minimum share of its smell, five percent, or for a large smell at least one whole element of it, and its score is above zero.",
+      "Among the acceptable plans, the winner is the one that removes the most detector smells completely. Ties are broken by the score.",
+      "If no plan qualifies, the report explains why, with numbers, and shows which rules would have to be relaxed.",
+      "Each recommendation has a confidence level, from past verifications and from how many planners agreed on its steps. Optionally, a language model can review the plan, but it can only reject steps.",
     ],
     (p) => (
       <Chain
         p={p}
         a={0.05}
-        b={0.8}
+        b={0.85}
         items={[
-          { t: "Sort plans by score", s: "highest first" },
           { t: "Not blocked?", s: "Java checks, API limit, lessons from earlier runs" },
-          { t: "Benefit > 0 and score > 0?", s: "it must actually help" },
-          { t: "Optional design review", s: "sensible, questionable or wrong; can only reject" },
-          { t: "Recommend, with a confidence level", s: "from past verifications and planner agreement", tone: "good" },
+          { t: "Removes a detector smell cleanly?", s: "at least one completely, no new smell → acceptable" },
+          { t: "Or: minimum benefit and score > 0", s: "≥ 5% of the smell, or one whole element of a large smell" },
+          { t: "Most detector smells removed", s: "then the highest score" },
+          { t: "Optional design review", s: "can only reject" },
+          { t: "Recommend, with a confidence level", s: "past verifications + planner agreement", tone: "good" },
         ]}
       />
     ),
     (p) => (
       <Panel kicker="Part 8 · Stage 6 · Recommend" title="How the best plan is chosen">
+        <Formula p={p} at={0.12}>
+          winner = argmax over acceptable plans of (detector smells removed, score)
+        </Formula>
         <List
           p={p}
-          a={0.1}
+          a={0.45}
           step={0.12}
           items={[
-            "Highest score among the valid plans",
-            "Must be not blocked, benefit > 0, score > 0",
-            ["No winner? The report says why, with numbers", "bad"],
-            "Confidence: past verification of this plan type + agreement between planners",
-            "All other candidates stay listed as alternatives",
+            "Minimum benefit: min(5%, 0.75 / size of the smell)",
+            "Conditional (relaxed) plans are never recommended",
+            ["No winner? The report says why and what would have to change", "bad"],
+            ["Tika: break_max wins with 8 detector cycles removed", "good"],
           ]}
         />
       </Panel>
@@ -1407,6 +1693,43 @@ const SCENES = [
   ),
   S(
     "10 Prove",
+    "The step that creates a new smell",
+    [
+      "Sometimes the compiled code shows a new smell that the simulation did not predict. On Tika, every plan of the largest cycle group created one unexpected unstable dependency.",
+      "So DSARP tries the plan without each step, starting with the last one, for up to eight compiler runs.",
+      "The first step whose removal leaves no new smell, while the smell is still improved, is dropped. The rest of the plan goes on.",
+    ],
+    (p) => (
+      <Chain
+        p={p}
+        a={0.25}
+        b={0.9}
+        items={[
+          { t: "Compiled result: 1 new smell", s: "the simulation did not predict it", tone: "bad" },
+          { t: "Without step 9", s: "still a new smell", tone: "bad" },
+          { t: "Without step 8", s: "still a new smell", tone: "bad" },
+          { t: "Without step 7", s: "no new smell, smell still improved", tone: "good" },
+          { t: "Drop step 7, keep the rest", s: "recorded as dropped_for_new_smell", tone: "good" },
+        ]}
+      />
+    ),
+    (p) => (
+      <Panel kicker="Part 10 · Stage 8 · Smell culprit (0.18.6)" title="Drop only what hurts">
+        <List
+          p={p}
+          a={0.15}
+          items={[
+            "Last step first: later steps build on earlier ones",
+            "At most 8 compiler runs",
+            ["The plan keeps its other steps", "good"],
+            "The build's error lines are kept too: build.errors and build.log",
+          ]}
+        />
+      </Panel>
+    )
+  ),
+  S(
+    "10 Prove",
     "Measure, build and test",
     [
       "Next, the smells are measured again on the compiled code. Did the target smell disappear, shrink, or stay? Are there new smells? And does this match what the simulation predicted?",
@@ -1440,13 +1763,81 @@ const SCENES = [
   ),
   S(
     "10 Prove",
+    "Detector smells, one by one",
+    [
+      "Since version 0.17, verification also checks every detector smell that triage kept, one by one, on the compiled code.",
+      "It uses the detector's own definition. A cycle is still present while its elements still form one cycle. Unstable and hub-like dependencies use the tool's rule, with the thresholds found on the original code. God components and feature concentration use Designite's rules.",
+      "Each smell ends up removed, smaller, still present, or not reproduced, which means it was not found on the original compiled code either, so it is left out of the counts.",
+      "A plan that removes or shrinks a detector smell of its group counts as reduced. One that removes all of them counts as removed.",
+    ],
+    (p) => (
+      <Catalog
+        p={p}
+        cols={1}
+        w={660}
+        h={76}
+        start={0.4}
+        step={0.1}
+        items={[
+          { title: "Removed", sub: "no cycle left among its elements", tone: "good" },
+          { title: "Smaller", sub: "the reported cycle is gone, a smaller one among some elements remains", tone: "cyan" },
+          { title: "Present", sub: "still meets the detector's rule", tone: "bad" },
+          { title: "Not reproduced", sub: "not found on the original compiled code: left out of the counts", tone: "muted" },
+        ]}
+      />
+    ),
+    (p) => (
+      <Panel kicker="Part 10 · Stage 8 · Detector smells (0.17)" title="Counted as the detectors count">
+        <List
+          p={p}
+          a={0.1}
+          step={0.12}
+          items={[
+            "Every kept Arcan and Designite smell, on the compiled code",
+            "Cycles through test code are checked with the test code",
+            "Recorded for the group and the whole repository",
+            ["Report: detector smells removed by accepted fixes (of N checked)", "good"],
+          ]}
+        />
+      </Panel>
+    )
+  ),
+  S(
+    "10 Prove",
+    "Control runs",
+    [
+      "The baseline runs the whole test suite. But a test that passes there can fail when only a few tests run, because of shared state, or a resource another module builds.",
+      "So when tests still fail after a change, even after the re-runs for flaky tests, DSARP runs the same build and the same tests on the unchanged code.",
+      "Tests that fail there too were not broken by the change, and do not count against it.",
+    ],
+    (p) => (
+      <Chain
+        p={p}
+        a={0.1}
+        b={0.85}
+        items={[
+          { t: "Tests fail after the change", s: "also after up to 3 re-runs", tone: "bad" },
+          { t: "Control run", s: "same build, same test selection, unchanged code", tone: "warn" },
+          { t: "Also fails on unchanged code?", s: "then not caused by the change", tone: "good" },
+          { t: "Only the rest counts", s: "recorded in build.control", tone: "good" },
+        ]}
+      />
+    ),
+    (p) => (
+      <Panel kicker="Part 10 · Stage 8 · Control runs (0.17)" title="Blame only the change">
+        <List p={p} a={0.15} items={["Subset runs can fail for reasons unrelated to the plan", ["Control run on the unchanged code separates them", "good"], "--no-control-runs switches it off"]} />
+      </Panel>
+    )
+  ),
+  S(
+    "10 Prove",
     "Grades",
     [
       "Every plan ends with a grade.",
       "Zero means there was no plan. One: it does not build. Two: it builds, but tests fail or did not run. Three: built and tested, but not accepted.",
       "Four a: accepted, the smell is reduced. Four b: accepted, the smell is removed by DSARP's measurement. Four c: removed, and the original tools agree.",
       "Accepted means: built with the project's build, tests that passed still pass, no new smell, the patch applies, and API breaks stay within the limit.",
-      "If the recommended plan fails, up to two other acceptable plans are tried. And every result is stored as a lesson for the next run.",
+      "If the recommended plan fails, up to three other acceptable plans are tried, in the planner's order. And every result is stored as a lesson for the next run.",
     ],
     (p) => (
       <Chain
@@ -1471,7 +1862,7 @@ const SCENES = [
           a={0.5}
           items={[
             "Accepted = builds, passing tests still pass, no new smell, patch applies, API within limit",
-            "Fallback: up to 2 other plans if the first fails",
+            "Fallback: up to 3 other plans, in the planner's order",
             ["Lessons stored: failed steps are avoided next time", "good"],
             "Combine: verified plans of many groups into one patch",
           ]}

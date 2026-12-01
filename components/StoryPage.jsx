@@ -15,7 +15,7 @@ export default function StoryPage() {
             <h1>One large smell, start to finish</h1>
             <p className="lead">
               The biggest package cycle in Apache Tika: 119 reported cycles across 17 packages of tika-core. Press play for a
-              narrated walkthrough of about nine minutes: a voice explains every stage while the animation shows what DSARP
+              narrated walkthrough of about thirteen minutes: a voice explains every stage while the animation shows what DSARP
               does to this smell, with subtitles and a full transcript.
             </p>
           </div>
@@ -24,7 +24,7 @@ export default function StoryPage() {
         <section className="story-stage">
           <StoryPlayer />
           <p className="story-note">
-            Every number comes from running DSARP on Apache Tika at commit <code>697d7c0</code>: stages 1 to 7, and the
+            Every number comes from running DSARP version 0.18.6 on Apache Tika at commit <code>697d7c0</code>: stages 1 to 7, and the
             compiler check of stage 8 (<code>dsarp verify --build none</code>). The project's Maven build and tests were not
             run here, so the plan is graded level 1. Narration uses your browser's built-in speech; the speaker button turns it off. Keys: space to play or pause, arrow keys to skip 5 seconds.
           </p>

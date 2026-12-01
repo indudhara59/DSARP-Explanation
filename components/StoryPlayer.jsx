@@ -269,7 +269,7 @@ const SCENES = [
     narration: [
       "This is a walkthrough of DSARP on a real project.",
       "We take the largest architectural smell in Apache Tika, a cycle between seventeen core packages, and follow it through every stage of the pipeline.",
-      "Every number you will see comes from an actual run of DSARP on Tika.",
+      "Every number you will see comes from an actual run of DSARP version 0.18.6 on Tika.",
     ],
     render: (p) => ({
       g: { show: ease(seg(p, 0.15, 0.8)), edges: ease(seg(p, 0.3, 1)), dim: 0.3 },
@@ -610,7 +610,7 @@ const SCENES = [
       "The plan that removes the most moves 31 classes.",
       "Five packages leave the cycle, and the dependencies to cut drop from 22 to 9.",
       "But the simulation on the whole repository shows the price: a brand new package, parser dot external two, and new smells elsewhere.",
-      "With the cost of 31 moves, its score is minus 0.52. It is not recommended.",
+      "It would also change 53 public types and members that other projects may use, above the limit of 30. So it is blocked, with a score of minus 0.59.",
     ],
     render: (p) => {
       const dots = MOST.moves.filter((m) => m.from && POS[m.from]).slice(0, 20).map((m, k) => ({ from: m.from, to: m.to, t: seg(p, 0.05 + k * 0.01, 0.17 + k * 0.01) }));
@@ -627,7 +627,7 @@ const SCENES = [
               <Item p={p} at={0.08}>e.g. ParserUtils utils → parser, Digester digest → parser, ParserDecorator parser → mime</Item>
               <Item p={p} at={0.32} tone="good">Off the cycle: {OUT_MOST.map(short).join(", ")}</Item>
               <Item p={p} at={0.52} tone="bad">New package parser.external2 and new smells (3.3 in the score)</Item>
-              <Item p={p} at={0.75} tone="bad">Score −0.521 → not recommended</Item>
+              <Item p={p} at={0.75} tone="bad">53 public API changes (limit 30) → blocked · score −0.588</Item>
             </ul>
           </Panel>
         ),
@@ -638,23 +638,23 @@ const SCENES = [
     chapter: "5a · Cheaper plans",
     narration: [
       "Cheaper plans do less.",
-      "With half the budget, 17 moves still add new smells.",
-      "With a quarter, ten operations, including the quick fixes, take three packages off the cycle, but turn utils into an unstable dependency.",
-      "Then there are merges: a package with at most eight classes that is tangled with another can be merged into it. Three merges are possible here.",
+      "With half the budget, 17 moves still add new smells. With a quarter, ten operations take three packages off the cycle, but add a new unstable dependency.",
+      "Then there are merges of small packages. Merging translate into tika, or multiple into parser, is clean, but takes only one package off the cycle. Merging writefilter into metadata is blocked, because a class there is created through a constructor that is not public.",
+      "So far, no plan removes a lot without side effects.",
     ],
     render: (p) => {
-      const out = Object.fromEntries(OUT_B25.map((id) => [id, seg(p, 0.35, 0.45) * (1 - seg(p, 0.6, 0.68))]));
+      const out = Object.fromEntries(OUT_B25.map((id) => [id, seg(p, 0.25, 0.35) * (1 - seg(p, 0.45, 0.52))]));
       return {
         g: { group: 1, out, dim: 0.7 },
         panel: (
           <Panel kicker="Stage 5a · Trade-off plans" title="Budgets and merges">
             <div className="sv-cards is-tight">
               {[
-                ["budget_50", "17 moves · 14 left on the cycle · 4.5 new smells", "−0.903", "bad", 0.1],
-                ["budget_25", "6 moves, 1 dead method, 1 import, 2 interfaces · 14 left · utils becomes unstable", "+0.036", "", 0.3],
-                ["merge translate → tika", "3 moves · 16 left · no new smell", "+0.054", "good", 0.6],
-                ["merge multiple → parser", "3 moves · 16 left · no new smell", "+0.047", "", 0.68],
-                ["merge writefilter → metadata", "4 moves · blocked by the Java checks", "+0.034", "bad", 0.76],
+                ["budget_50", "17 moves · 14 left on the cycle · 4.5 new smells", "−0.951", "bad", 0.1],
+                ["budget_25", "10 steps · 14 left · 1 new unstable dependency", "+0.031", "", 0.22],
+                ["merge multiple → parser", "3 moves · 16 left · clean", "+0.037", "good", 0.5],
+                ["merge translate → tika", "3 moves · 16 left · clean", "+0.028", "good", 0.56],
+                ["merge writefilter → metadata", "4 moves · blocked: non-public constructor", "+0.008", "bad", 0.66],
               ].map(([n, d, sc, tone, at]) => (
                 <div key={n} className={"sv-card" + (tone ? " is-" + tone : "")} style={appear(p, at)}>
                   <b>{n}</b>
@@ -672,21 +672,22 @@ const SCENES = [
     chapter: "5b · Search",
     narration: [
       "Stage five b, the tree search.",
-      "Monte Carlo tree search only starts when no plan can be recommended, the best plan creates new smells, or the solver is far from optimal.",
-      "Here, the best plan is clean and optimal. So the search, and the language model, are not needed.",
+      "It only starts when no plan can be recommended, the best plan creates new smells, or the solver is far from optimal.",
+      "Here, the best solver plan, the clean merge, is optimal, so the tree search is skipped. But no plan removes the smell cleanly, so the planners of stage five c start.",
     ],
     render: (p) => ({
       g: { group: 1, dim: 0.4 },
       panel: (
-        <Panel kicker="Stage 5b · Tree search" title="Skipped, and why">
+        <Panel kicker="Stage 5b · Tree search" title="Skipped, but more planners start">
           <ul className="sv-checks">
             {[
-              ["A plan can be recommended", "good"],
-              ["The best plan creates no new smell", "good"],
-              ["Solver gap 0 (≤ 0.1)", "good"],
-              ["→ MCTS and the language model stay off", ""],
+              ["A clean plan exists (merge multiple → parser)", "good"],
+              ["Solver gap 0", "good"],
+              ["→ tree search and language model stay off", ""],
+              ["No plan removes the smell completely and cleanly", "bad"],
+              ["→ stage 5c: Pareto planner and cycle breaker", "good"],
             ].map(([c, tone], k) => (
-              <li key={c} className={tone ? "is-" + tone : ""} style={appear(p, 0.3 + k * 0.12)}>
+              <li key={c} className={tone ? "is-" + tone : ""} style={appear(p, 0.15 + k * 0.13)}>
                 {c}
               </li>
             ))}
@@ -696,31 +697,114 @@ const SCENES = [
     }),
   },
   {
-    chapter: "6 · Score",
+    chapter: "5c · Pareto planner",
     narration: [
-      "Stage six. Every plan is applied in memory to the whole code base, checked against Java rules, and scored.",
-      "The winner merges language dot translate into org dot apache dot tika.",
-      "Its benefit is one package of seventeen off the cycle, times 0.9, because the cycle still exists: 0.053.",
-      "Plus 0.05 for one other smell removed, minus 0.30 times its normalised cost: a score of 0.054.",
-      "It is the best plan without new smells. But DSARP's own confidence is low.",
+      "Stage five c. First, the Pareto planner.",
+      "It puts every step that any planner proposed into one pool: 73 steps, including 30 moves from community detection. Each step is simulated alone. 8 steps create a new smell on their own, and 2 are blocked, so they are left out. The 40 most useful remain.",
+      "CP-SAT chooses sets of steps, and the simulation checks each set: 75 simulations in one and a half seconds.",
+      "Pareto max: 6 steps, including deleting the deprecated getMimeType, removing the unused import, and moving MetadataWriteFilter into metadata. It takes three packages off the cycle, cleanly, with a score of 0.157.",
+    ],
+    render: (p) => {
+      const PM = RUN.plans.pareto_max;
+      const outP = ORDER.filter((x) => !PM.left_on_cycle.includes(x));
+      const dots = PM.moves.filter((m) => m.from && POS[m.from] && POS[m.to]).map((m, k) => ({ from: m.from, to: m.to, t: seg(p, 0.7 + k * 0.03, 0.82 + k * 0.03) }));
+      const out = Object.fromEntries(outP.map((id) => [id, seg(p, 0.85, 0.93)]));
+      return {
+        g: { group: 1, dots, out, dim: 0.85 },
+        panel: (
+          <Panel kicker="Stage 5c · Pareto planner" title="Clean sets from a pool of steps">
+            <div className="sv-stats sv-stats-3">
+              <Stat label="steps in the pool"><Count to={73} p={p} a={0.15} b={0.3} /></Stat>
+              <Stat label="left out alone" tone="bad"><Count to={10} p={p} a={0.3} b={0.4} /></Stat>
+              <Stat label="simulations"><Count to={75} p={p} a={0.45} b={0.6} /></Stat>
+            </div>
+            <div className="sv-cards is-tight">
+              {[
+                ["pareto_max", "6 steps · 3 packages off · 4 detector cycles removed · clean", "+0.157", "good", 0.7],
+                ["pareto_mid", "4 steps · clean", "+0.164", "", 0.76],
+                ["pareto_min", "1 step: remove the unused import · clean", "+0.041", "", 0.8],
+                ["beam (beam search)", "1 step: delete getMimeType · clean", "+0.142", "", 0.84],
+              ].map(([n, d, sc, tone, at]) => (
+                <div key={n} className={"sv-card" + (tone ? " is-" + tone : "")} style={appear(p, at)}>
+                  <b>{n}</b>
+                  <span>{d}</span>
+                  <em>score {sc}</em>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        ),
+      };
+    },
+  },
+  {
+    chapter: "5c · Cycle breaker",
+    narration: [
+      "Then the cycle breaker. Arcan and Designite reported 106 separate cycles inside this group. 13 of them do not appear in the code at this commit, so 93 are real targets.",
+      "For every dependency inside those cycles, the breaker builds cuts: 55 of them, 32 clean on their own.",
+      "CP-SAT chooses cuts to remove as many detector cycles as possible, then with the least change. 60 simulations and 2 learnt rules later, in about 5 seconds, it has three plans.",
+      "Break max, with 9 steps, removes 8 detector cycles completely, and makes 54 smaller, with no new smell. Break mid, with 3 steps, removes 6.",
+    ],
+    render: (p) => {
+      const BM = RUN.plans.break_max;
+      const outB = ORDER.filter((x) => !BM.left_on_cycle.includes(x));
+      const out = Object.fromEntries(outB.map((id) => [id, seg(p, 0.82, 0.9)]));
+      return {
+        g: { group: 1, cut: seg(p, 0.15, 0.3), out },
+        panel: (
+          <Panel kicker="Stage 5c · Cycle breaker" title="The detectors' cycles, one by one">
+            <div className="sv-stats sv-stats-3">
+              <Stat label="detector cycles"><Count to={106} p={p} a={0.05} b={0.2} /></Stat>
+              <Stat label="cuts (32 clean)"><Count to={55} p={p} a={0.3} b={0.42} /></Stat>
+              <Stat label="simulations"><Count to={60} p={p} a={0.5} b={0.62} /></Stat>
+            </div>
+            <div className="sv-cards is-tight">
+              {[
+                ["break_max", "9 steps · 8 removed · 54 smaller · clean", "+0.106", "good", 0.72],
+                ["break_mid", "3 steps · 6 removed · 52 smaller · clean", "+0.129", "", 0.8],
+                ["break_min", "1 step · 1 removed", "+0.014", "", 0.86],
+              ].map(([n, d, sc, tone, at]) => (
+                <div key={n} className={"sv-card" + (tone ? " is-" + tone : "")} style={appear(p, at)}>
+                  <b>{n}</b>
+                  <span>{d}</span>
+                  <em>score {sc}</em>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        ),
+      };
+    },
+  },
+  {
+    chapter: "6 · Choose",
+    narration: [
+      "Stage six. There are now 14 candidate plans, all simulated on the whole repository and checked against the Java rules.",
+      "The winner is the acceptable plan that removes the most detector smells completely, and only then the best score.",
+      "Pareto mid has the best score, but removes no detector cycle completely. Most removed and budget 50 also remove 8, but they create new smells. So break max wins, with 8.",
+      "Its score: a benefit of 0.20, because 5 of the 22 dependencies to cut are gone, times 0.9. Plus 0.10 for two other smells removed along the way. Minus 0.11 for the size of the change, 0.01 for one member made public, and 0.075 for 12 public API changes. That gives 0.106.",
+      "DSARP's confidence is medium, 0.31: the planners partly agree on its steps, with an agreement of 0.67, but no plan like it was verified before.",
     ],
     render: (p) => ({
-      g: { group: 1, focus: [TIKA, TRANSLATE], fade: seg(p, 0.2, 0.3) },
+      g: { group: 1, out: Object.fromEntries(ORDER.filter((x) => !RUN.plans.break_max.left_on_cycle.includes(x)).map((id) => [id, 1])), dim: 0.7 },
       panel: (
-        <Panel kicker="Stage 6 · Simulate, check, score" title="Why the merge wins">
+        <Panel kicker="Stage 6 · Simulate, check, choose" title="Why break_max wins">
           <Formula
             p={p}
-            a={0.4}
+            a={0.55}
             parts={[
-              ["benefit: 1/17 × 0.9", "0.0529", ""],
-              ["1 other smell removed × 0.05", "0.0500", "+"],
-              ["0.30 × normalised cost 0.164", "0.0492", "−"],
-              ["score", "0.0537", "="],
+              ["benefit: 5/22 cut × 0.9", "0.2045", ""],
+              ["2 other smells removed", "0.1000", "+"],
+              ["0.30 × cost 0.379", "0.1138", "−"],
+              ["made public + 12 API", "0.0850", "−"],
+              ["score", "0.1057", "="],
             ]}
           />
           <ul className="sv-list">
-            <Item p={p} at={0.15}>Checks: 3 warnings, 0 blocked · 8 edits in 14 files · 0 API breaks (3 stubs)</Item>
-            <Item p={p} at={0.82} tone="bad">Confidence: low (0.188): no plan of this kind verified before</Item>
+            <Item p={p} at={0.18}>Rule: most detector smells removed, then score</Item>
+            <Item p={p} at={0.3}>pareto_mid: best score, but 0 detector cycles removed</Item>
+            <Item p={p} at={0.4} tone="bad">most_removed, budget_50: 8 removed, but new smells</Item>
+            <Item p={p} at={0.85} tone="good">Confidence: medium (0.31) · planner agreement 0.67</Item>
           </ul>
         </Panel>
       ),
@@ -729,24 +813,29 @@ const SCENES = [
   {
     chapter: "7 · Explain",
     narration: [
-      "Stage seven. The report says exactly what to do.",
-      "Move Translator, DefaultTranslator and EmptyTranslator to org dot apache dot tika.",
-      "For DefaultTranslator, 8 percent of its dependencies are with org dot apache dot tika, against 35 percent with its current package, so DSARP marks the move with a warning.",
-      "The dependency from translate to utils disappears. New ones from tika to config and utils appear.",
+      "Stage seven. The report lists the nine steps, in order.",
+      "Move MetadataWriteFilter from writefilter into metadata, and DateUtils from utils into metadata. Move the static method newInstance from ServiceLoaderUtils into ServiceLoader.",
+      "Move AbstractMultipleParser and FallbackParser from parser dot multiple into parser. Move Translator, DefaultTranslator and EmptyTranslator into config, because they are the only classes of translate that use config. And remove the unused import of TikaInputStream.",
+      "DSARP also warns: Translator has little relation to config, 0.02 against 0.17 for its current package. A developer should look at that step.",
+      "Expected result: three packages leave the cycle, translate, metadata and parser dot multiple. 17 becomes 14.",
     ],
     render: (p) => {
-      const names = ["Translator", "DefaultTranslator", "EmptyTranslator"];
-      const dots = names.map((n, k) => ({ from: TRANSLATE, to: TIKA, label: n, t: seg(p, 0.18 + k * 0.07, 0.38 + k * 0.07) }));
+      const BM = RUN.plans.break_max;
+      const dots = BM.moves.filter((m) => m.from && POS[m.from] && POS[m.to]).map((m, k) => ({ from: m.from, to: m.to, label: m.cls.split(".").pop(), t: seg(p, 0.12 + k * 0.06, 0.3 + k * 0.06) }));
+      const outB = ORDER.filter((x) => !BM.left_on_cycle.includes(x));
+      const out = Object.fromEntries(outB.map((id) => [id, seg(p, 0.82, 0.92)]));
       return {
-        g: { group: 1, dots, merge: seg(p, 0.45, 0.62), focus: [TIKA, TRANSLATE], cam: camLerp(CAM0, { ...camOn([TIKA, TRANSLATE], 1.4), fy: camOn([TIKA, TRANSLATE]).fy + 60 }, ease(seg(p, 0, 0.15)) * (1 - ease(seg(p, 0.88, 1)))) },
+        g: { group: 1, dots, out, focus: outB, fade: seg(p, 0.05, 0.15) * (1 - seg(p, 0.92, 1)) },
         panel: (
-          <Panel kicker="Stage 7 · Explain" title="What, why and how">
+          <Panel kicker="Stage 7 · Explain · plan break_max" title="Nine steps: what, why, how">
             <ul className="sv-list">
-              <Item p={p} at={0.08}><b>What:</b> move 3 classes from language.translate to org.apache.tika</Item>
-              <Item p={p} at={0.35}><b>Evidence:</b> DefaultTranslator 8% of dependencies with tika vs 35% with its package; Translator 9% vs 23%</Item>
-              <Item p={p} at={0.55} tone="bad"><b>Warning:</b> low fit to the new package (affinity 0.04 vs 0.23)</Item>
-              <Item p={p} at={0.72}><b>Removes</b> translate → utils · <b>adds</b> tika → config, tika → utils</Item>
-              <Item p={p} at={0.84}><b>How:</b> package lines, 3 file moves, imports in the users, keep a deprecated stub per class</Item>
+              <Item p={p} at={0.1}>MetadataWriteFilter: writefilter → metadata · DateUtils: utils → metadata</Item>
+              <Item p={p} at={0.2}>Static method newInstance: ServiceLoaderUtils → ServiceLoader</Item>
+              <Item p={p} at={0.32}>AbstractMultipleParser, FallbackParser: parser.multiple → parser</Item>
+              <Item p={p} at={0.42}>Translator, DefaultTranslator, EmptyTranslator: language.translate → config</Item>
+              <Item p={p} at={0.52}>Remove unused import TikaInputStream (io → parser)</Item>
+              <Item p={p} at={0.64} tone="bad">Warning: Translator fits config weakly (0.02 vs 0.17)</Item>
+              <Item p={p} at={0.84} tone="good">Expected: 17 → 14 packages · 22 → 17 to cut · no new smell</Item>
             </ul>
           </Panel>
         ),
@@ -757,31 +846,33 @@ const SCENES = [
     chapter: "8 · The patch",
     narration: [
       "Stage eight. The plan is applied to a clean copy of Tika.",
-      "Here is part of the real patch. The package line of Translator changes, and every import of the old name is rewritten.",
-      "Sixteen files change in all, including the annotation processor and a configuration file that name the class as text.",
-      "For existing users, three deprecated stubs stay in the old package.",
+      "Here is part of the real patch. The package line of Translator changes to config, and every import of the old names is rewritten, for example in Tika dot java.",
+      "The static method newInstance moves into ServiceLoader, and the call becomes a local call.",
+      "38 files change in all, including a configuration file and the annotation processor. Seven deprecated stubs keep the old class names working for users.",
     ],
     render: (p) => ({
-      g: { group: 1, merge: 1, dim: 0.25 },
+      g: { group: 1, out: Object.fromEntries(ORDER.filter((x) => !RUN.plans.break_max.left_on_cycle.includes(x)).map((id) => [id, 1])), dim: 0.25 },
       panel: (
-        <Panel kicker="Stage 8 · Verify: the real patch" title="16 files, +25 −25 lines" wide>
+        <Panel kicker="Stage 8 · Verify: the real patch" title="38 files, 7 compatibility stubs" wide>
           <Code
             p={p}
-            a={0.12}
+            a={0.1}
+            step={0.03}
             lines={[
-              "# tika-core/…/language/translate/Translator.java → org/apache/tika/Translator.java",
+              "# tika-core/…/language/translate/Translator.java → config/Translator.java",
               "-package org.apache.tika.language.translate;",
-              "+package org.apache.tika;",
+              "+package org.apache.tika.config;",
               "# tika-core/src/main/java/org/apache/tika/Tika.java",
               "-import org.apache.tika.language.translate.DefaultTranslator;",
               "-import org.apache.tika.language.translate.Translator;",
-              "+import org.apache.tika.DefaultTranslator;",
-              "+import org.apache.tika.Translator;",
-              "# tika-annotation-processor/…/TikaComponentProcessor.java",
-              '-SERVICE_INTERFACES.put("org.apache.tika.language.translate.Translator", "translators");',
-              '+SERVICE_INTERFACES.put("org.apache.tika.Translator", "translators");',
-              "# compat.patch: deprecated stubs keep old code compiling",
-              "+ * @deprecated use {@link org.apache.tika.DefaultTranslator}",
+              "+import org.apache.tika.config.DefaultTranslator;",
+              "+import org.apache.tika.config.Translator;",
+              "# tika-core/src/main/java/org/apache/tika/config/ServiceLoader.java",
+              "-    T instance = ServiceLoaderUtils.newInstance(klass, this);",
+              "+    T instance = newInstance(klass, this);",
+              "+    public static <T> T newInstance(Class klass, ServiceLoader loader) {",
+              "+        Constructor<T> constructor = klass.getDeclaredConstructor(ServiceLoader.class);",
+              "# compat.patch: 7 deprecated stubs keep the old names compiling",
             ]}
           />
         </Panel>
@@ -791,30 +882,30 @@ const SCENES = [
   {
     chapter: "8 · The checks",
     narration: [
-      "Then the compiler decides.",
-      "All three moves compile with zero new errors, so delta debugging has nothing to drop.",
-      "Smells are detected again on the compiled code: sixteen packages remain on the cycle, exactly what the simulation predicted.",
-      "The patch applies to a clean checkout, and the reflection check passes.",
-      "The project's own build and tests were not run here, so the result is graded level one.",
+      "Then the compiler decides. All nine steps compile, with zero new errors.",
+      "Smells are measured again on the compiled code: 14 packages on the cycle and 17 dependencies to cut, exactly as the simulation predicted, and no new smell.",
+      "Every detector smell is checked one by one: of the group's 106 cycles, 8 are removed and 54 are smaller. 13 were not reproduced on the original code.",
+      "The patch applies cleanly. But the reflection gate fires: ServiceLoader dot java now contains two reflective lookups, because the moved method creates objects by reflection. A developer must review this.",
+      "The full build and tests were switched off here, so the plan is not accepted, and gets level one.",
     ],
     render: (p) => {
       const checks = [
         ["Clean git worktree at commit 697d7c0", ""],
-        ["Rewrite: 3 moves, imports and wiring in 16 files", ""],
-        ["javac: 3 of 3 operations compile · 0 new errors", "good"],
-        ["Delta debugging: nothing to drop", "good"],
-        ["Re-detected on compiled code: 16 packages · as predicted", "good"],
+        ["Rewrite: 9 steps, imports and wiring in 38 files", ""],
+        ["javac: 9 of 9 steps compile · 0 new errors", "good"],
+        ["Measured: 17 → 14 packages, 22 → 17 to cut · as predicted", "good"],
+        ["Detector cycles: 8 removed, 54 smaller (of 106)", "good"],
         ["git apply --check: patch and compat patch apply", "good"],
-        ["Reflection gate: no new lookups, no old names in strings", "good"],
-        ["Maven build + tests: not run here → level 1", "bad"],
+        ["Reflection gate: +2 lookups in ServiceLoader.java", "bad"],
+        ["Maven build + tests: switched off → level 1", "bad"],
       ];
       return {
-        g: { group: 1, merge: 1, dim: 0.45 },
+        g: { group: 1, out: Object.fromEntries(ORDER.filter((x) => !RUN.plans.break_max.left_on_cycle.includes(x)).map((id) => [id, 1])), dim: 0.45 },
         panel: (
           <Panel kicker="Stage 8 · Verify on the real code" title="The compiler has the last word">
             <ul className="sv-checks">
               {checks.map(([c, tone], k) => (
-                <li key={c} className={tone ? "is-" + tone : ""} style={appear(p, 0.06 + k * 0.1)}>
+                <li key={c} className={tone ? "is-" + tone : ""} style={appear(p, 0.05 + k * 0.1)}>
                   {c}
                 </li>
               ))}
@@ -825,26 +916,59 @@ const SCENES = [
     },
   },
   {
+    chapter: "8 · Fallbacks",
+    narration: [
+      "Because the plan was not accepted, verification tries up to three more plans, in the planner's order.",
+      "Break mid compiles and removes 6 detector cycles, but hits the same reflection gate. Pareto max compiles and removes 4, and only misses the build.",
+      "Budget 25 compiles, but on the compiled code it creates a new unstable dependency on utils that the simulation did not predict. The new check tried the plan without each step, eight compiler runs, but no single step was the cause, so it stays made worse.",
+      "Every try records its own verdict, and everything is stored as a lesson for the next run.",
+    ],
+    render: (p) => {
+      const tries = [
+        ["break_max · 9 steps · 8 removed", "reflection gate, build off", "warn"],
+        ["break_mid · 3 steps · 6 removed", "reflection gate, build off", "warn"],
+        ["pareto_max · 6 steps · 4 removed", "only: build off", "good"],
+        ["budget_25 · 9 of 10 steps · 3 removed", "made worse: new unstable dependency (8 runs, no single culprit)", "bad"],
+      ];
+      return {
+        g: { group: 1, dim: 0.4 },
+        panel: (
+          <Panel kicker="Stage 8 · Fallbacks (up to 3)" title="Every try gets its own verdict">
+            <div className="sv-cards is-tight">
+              {tries.map(([n, d, tone], k) => (
+                <div key={n} className={"sv-card is-" + tone} style={appear(p, 0.1 + k * 0.15)}>
+                  <b>{n}</b>
+                  <span>{d}</span>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        ),
+      };
+    },
+  },
+  {
     chapter: "9 · Outcome",
     narration: [
-      "The outcome. The cycle shrinks from seventeen packages to sixteen, safely.",
-      "Twenty-two dependencies remain, and moving classes alone cannot remove them without creating new smells.",
-      "That needs a design change in the core of Tika, and DSARP says so honestly.",
-      "The next steps are design advice, and the full build and tests on the cluster.",
+      "The outcome. The cycle shrinks from seventeen packages to fourteen, and the dependencies to cut from 22 to 17, with no new smell. The old version could only reach sixteen.",
+      "Counted the way the detectors count, 8 of the group's cycles are gone and 54 are smaller. In the whole repository, 11 detector smells are removed.",
+      "Fourteen packages still form one knot. Breaking it completely needs a design change in the core of Tika.",
+      "Next: review the reflection warning and the Translator move, then run the full Maven build and tests on the cluster.",
     ],
     render: (p) => ({
-      g: { group: 1, merge: 1, cut: seg(p, 0.25, 0.45) },
+      g: { group: 1, out: Object.fromEntries(ORDER.filter((x) => !RUN.plans.break_max.left_on_cycle.includes(x)).map((id) => [id, 1])), cut: seg(p, 0.25, 0.45) },
       panel: (
-        <Panel kicker="Stage 9 · Report" title="Reduced, not removed">
+        <Panel kicker="Stage 9 · Report" title="Reduced: 17 → 14, cleanly">
           <div className="sv-stats">
-            <Stat label="packages on the cycle" tone="good">17 → 16</Stat>
-            <Stat label="dependencies still to cut" tone="bad">22</Stat>
+            <Stat label="packages on the cycle" tone="good">17 → 14</Stat>
+            <Stat label="dependencies to cut" tone="good">22 → 17</Stat>
           </div>
           <ul className="sv-list">
-            <Item p={p} at={0.12}>Status: reduced · grade 1 here (compiler only)</Item>
-            <Item p={p} at={0.3} tone="bad">Moves alone cannot break the core cycle without new smells</Item>
-            <Item p={p} at={0.55}>Needs a design change: new abstractions in tika-core</Item>
-            <Item p={p} at={0.75}>Next: dsarp advise, then dsarp verify with the Maven build and tests on Noctua 2</Item>
+            <Item p={p} at={0.05} tone="good">8 of the group's 106 detector cycles removed</Item>
+            <Item p={p} at={0.1}>Status: reduced · level 1 here (compiler only, build off)</Item>
+            <Item p={p} at={0.3} tone="good">54 more detector cycles smaller · 11 detector smells removed in the repository</Item>
+            <Item p={p} at={0.5} tone="bad">Still a knot of 14 packages: needs a design change</Item>
+            <Item p={p} at={0.72}>Next: review the reflection gate and Translator → config, then dsarp verify with the Maven build and tests on Noctua 2</Item>
           </ul>
         </Panel>
       ),
@@ -853,16 +977,16 @@ const SCENES = [
   {
     chapter: "End",
     narration: [
-      "That is DSARP: detect, normalize, model, triage, learn, plan, rank, explain, and verify.",
+      "That is DSARP: detect, normalize, model, triage, learn, plan with many planners, choose, explain, and verify.",
       "You can run every step on your own repository, at any commit.",
     ],
     render: (p) => ({
-      g: { group: 1, merge: 1, dim: 0.25 },
+      g: { group: 1, out: Object.fromEntries(ORDER.filter((x) => !RUN.plans.break_max.left_on_cycle.includes(x)).map((id) => [id, 1])), dim: 0.25 },
       center: (
         <div className="sv-titlecard" style={{ opacity: ease(seg(p, 0, 0.2)) }}>
           <div className="sv-kicker">Summary</div>
-          <h2>119 reported cycles → 1 group → 8 plans → 1 recommendation that compiles</h2>
-          <p>dsarp checkout · ingest · model · triage · learn · plan · explain · verify</p>
+          <h2>119 reported cycles → 1 group → 14 plans → 1 recommendation that compiles: 17 → 14 packages</h2>
+          <p>dsarp checkout · ingest · model · triage · learn · plan · explain · verify (version 0.18.6)</p>
         </div>
       ),
     }),

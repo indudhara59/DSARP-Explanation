@@ -11,18 +11,19 @@ Source of the explained project: https://github.com/indudhara59/DSARP
 ## Pages
 
 - `/pipeline` The pipeline in simple words, two narrated videos:
-  - Detailed (about 23 minutes, 41 chapters in 11 parts): every smell type (cycles, hubs, unstable dependencies, god
+  - Detailed (about 30 minutes, 51 chapters in 11 parts, updated for DSARP 0.18.6): every smell type (cycles, hubs, unstable dependencies, god
     components, feature concentration, scattered functionality, class-level smells, dense structure), how triage
     decides, groups and ranks, learned affinity, the planning toolbox and costs, the solver's model and lazy cycles,
-    trade-off plans, the fix for each smell type, tree search, the four levels of checking, the score and benefit per
-    smell, how the best plan is chosen, how the steps are written, verification with delta debugging and grades, and
+    trade-off plans, the fix for each smell type, the constants holder, tree search, the Pareto planner, community detection, beam search and LNS, the cycle breaker, joint planning and relaxation, the four levels of checking, the score and benefit per
+    smell, how the best plan is chosen, how the steps are written, verification with delta debugging, the smell culprit, detector smells one by one, control runs and grades, and
     the evaluation.
   - Short overview (about 7.5 minutes): the ten stages with everyday comparisons on an animated map.
 - `/` Architecture: the interactive C4 model
 - `/story` Watch a smell: a narrated video walkthrough of the largest package cycle in Apache Tika (17 packages,
-  119 reported cycles) through every stage, with real numbers from running DSARP on Tika at commit 697d7c0
-  (stages 1-7 and the compiler check of stage 8). Narration, subtitles, transcript, chapters, speed, full screen.
-- `/stages` Stages in depth: every stage (0, 1, 2, 3, 4, 5a, 5b, 6, 7, 8, 9) step by step, with its commands,
+  119 reported cycles) through every stage, with real numbers from running DSARP 0.18.6 on Tika at commit 697d7c0
+  (stages 1-7 and the compiler check of stage 8). The cycle breaker's plan break_max is recommended: 17 -> 14
+  packages, 8 of the group's 106 detector cycles removed and 54 made smaller, no new smell, as predicted. Narration, subtitles, transcript, chapters, speed, full screen.
+- `/stages` Stages in depth: every stage (0, 1, 2, 3, 4, 5a, 5b, 5c, 6, 7, 8, 9) step by step, with its commands,
   source files, inputs, outputs, rules, constants, formulas, options and caveats, written from the DSARP source code.
   Each stage links to its C4 view (`/#view=<view id>`).
 

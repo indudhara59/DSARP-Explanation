@@ -496,23 +496,24 @@ const SCENES = [
     })),
   },
   {
-    chapter: "5b · Search",
+    chapter: "5b, 5c · More planners",
     narration: [
       "Sometimes the solver's plan is not good enough, for example when it creates a new smell somewhere else.",
-      "Then stage five B starts a tree search, the same idea that game-playing programs use.",
-      "It tries sequences of steps, keeps the promising ones, and can repair a plan.",
-      "An optional language model may suggest ideas, but every idea is checked in exactly the same way.",
-      "If the solver's plan is already good, this stage is simply skipped.",
+      "Then stage five B starts a tree search, the same idea that game-playing programs use. It tries sequences of steps, keeps the promising ones, and can repair a plan.",
+      "Stage five C adds more planners. The Pareto planner puts every proposed step in one pool, lets a solver choose sets of them, and turns every set that creates a new smell into a new rule, until the plans are clean.",
+      "The cycle breaker plans against each cycle the detectors reported, one by one. Community detection, beam search and neighbourhood search add more ideas.",
+      "They all only propose steps. The same simulation decides.",
     ],
     render: stationScene(6, (p) => ({
       panel: (
-        <Panel kicker="Stage 5b · Phase 3: Plan" title="Only when needed: search" phase={2}>
-          <Like p={p} at={0.3}>a chess program trying moves ahead</Like>
+        <Panel kicker="Stages 5b and 5c · Phase 3: Plan" title="More planners, one judge" phase={2}>
+          <Like p={p} at={0.1}>several architects sketching, one engineer testing every sketch</Like>
           <ul className="sv-list">
-            <Item p={p} at={0.08}>Runs only if no plan is good, a plan adds new smells, or the solver is unsure</Item>
-            <Item p={p} at={0.45}>Tries steps, keeps the promising ones, can undo steps</Item>
-            <Item p={p} at={0.65}>Optional language model ideas, checked like everything else</Item>
-            <Item p={p} at={0.85} tone="good">Never worse than the best solver plan</Item>
+            <Item p={p} at={0.2}>Tree search: tries steps ahead, can repair a plan</Item>
+            <Item p={p} at={0.38}>Pareto planner: solver picks steps, failing sets become rules</Item>
+            <Item p={p} at={0.6}>Cycle breaker: the detectors' cycles, one by one</Item>
+            <Item p={p} at={0.75}>Community detection, beam search, LNS</Item>
+            <Item p={p} at={0.88} tone="good">Only the simulation decides</Item>
           </ul>
         </Panel>
       ),
@@ -525,7 +526,8 @@ const SCENES = [
       "Each plan is applied to a copy of the whole program in memory, without touching any files.",
       "DSARP checks the Java rules: will private things still be visible, and will other code still find the moved classes?",
       "Then it looks for smells again, to see what really improved, and whether new problems appeared.",
-      "Each plan gets a score: the benefit, minus the cost of the change, minus a penalty for new smells. The best plan is recommended, with a confidence level.",
+      "Each plan gets a score: the benefit, minus the cost of the change, minus a penalty for new smells.",
+      "The recommended plan is the acceptable one that removes the most of the detectors' smells completely, and then has the best score. It comes with a confidence level.",
     ],
     render: stationScene(7, (p) => ({
       panel: (
@@ -581,7 +583,8 @@ const SCENES = [
     narration: [
       "Stage eight proves it on the real code.",
       "DSARP applies the plan to a clean copy, compiles it, runs the project's own build and tests, and detects the smells again.",
-      "Steps that break the build are dropped automatically.",
+      "Steps that break the build are dropped automatically, and so is a step that creates a new smell.",
+      "Every smell the detectors reported is checked again, one by one: removed, smaller, or still there. And tests that also fail on the unchanged code are not blamed on the change.",
       "The result gets a grade, from zero up to four c. Four c means it built, the tests passed, and even the original tools no longer report the smell.",
       "You also get a patch file that you can apply to your code.",
     ],
@@ -600,7 +603,7 @@ const SCENES = [
           <Panel kicker="Stage 8 · Phase 4: Explain and prove" title="Proof on the real code" phase={3}>
             <ul className="sv-list">
               <Item p={p} at={0.08}>Clean copy → apply → compile → build and test → detect again</Item>
-              <Item p={p} at={0.3}>Broken steps are dropped automatically</Item>
+              <Item p={p} at={0.3}>Broken steps, and a step that makes a new smell, are dropped</Item>
             </ul>
             <ol className="pv-grades">
               {grades.map(([g, d], k) => (

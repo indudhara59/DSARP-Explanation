@@ -461,7 +461,11 @@ export const STAGES = [
     steps: [
       {
         t: "Select the groups",
-        d: "Top --groups (default 10) by rank, optionally only some --types. Supported: package cycles, unstable and hub-like packages, god components, feature concentration, scattered functionality, class-level cycles and hub-like classes.",
+        d: "The first --groups (default 40) in the --order, optionally only some --types. Supported: package cycles, unstable and hub-like packages, god components, feature concentration, scattered functionality, class-level cycles and hub-like classes.",
+        sub: [
+          "--order smells (default): cycle groups with the most detector smells first (they hold most detector smells, and the cycle breaker removes them one by one), then the other groups by triage priority",
+          "--order priority: the triage order of stage 3",
+        ],
       },
       {
         t: "Compute repository facts once (RepoFacts)",
@@ -558,7 +562,7 @@ export const STAGES = [
       ["Lazy cycles", "3000 initial, 40 rounds", "_initial_cycles, _solve_lazy"],
     ],
     formulas: ["E[q,r] >= x[c,q] + x[t,r] - 1 - removed", "sum(E on cycle) - sum(b) <= len(cycle) - 1", "minimise  W * remaining + change_cost   (W > all costs)"],
-    options: ["dsarp plan results/tika --groups 10 --types cyclic_dependency --time-limit 60 --backend auto|cpsat|highs --affinity <file> --api-policy balanced|strict|off --max-api-breaks N --compat stubs|none --no-widening"],
+    options: ["dsarp plan results/tika --groups 40 --order smells|priority --types cyclic_dependency --time-limit 60 --backend auto|cpsat|highs --affinity <file> --api-policy balanced|strict|off --max-api-breaks N --compat stubs|none --no-widening"],
     watch: [
       "The generator's docstring mentions topological-order variables o[p]; the package-cycle model actually uses cycle cuts (the order variables are used in restructure and class-level plans).",
       "The 'clearly stronger evidence' rule from the README is enforced through FIT_RATIO = 0.3 (30% of the current package's evidence), which is a weak gate.",
@@ -627,6 +631,99 @@ export const STAGES = [
     watch: ["The language model can only speed up the search; it can never add an operation that is not a valid candidate."],
   },
   {
+    id: "stage-5c",
+    num: "5c",
+    name: "More planners",
+    tagline: "Pareto planner, community detection, beam search, LNS, cycle breaker, joint planning and relaxation. Every planner only proposes steps: CP-SAT chooses sets of them, the whole-repository simulation checks every set, and what fails becomes a new constraint.",
+    view: "planning",
+    commands: ["dsarp plan --pareto auto|always|never --breaker auto|never --joint auto|never --relax auto|never --min-benefit 0.05"],
+    files: ["dsarp/plan/pareto.py", "dsarp/plan/breaker.py", "dsarp/plan/proposers.py", "dsarp/plan/relax.py", "dsarp/plan/classlevel.py", "dsarp/plan/checks.py", "dsarp/plan/run.py"],
+    inputs: ["All plans of the group from 5a and 5b (their steps form a pool)", "The detector smells triage kept for the group (cycle breaker)", "RepoFacts, Simulator, Checker"],
+    outputs: ["Plans pareto_max, pareto_mid, pareto_min; beam; break_max, break_mid, break_min; joint_*; conditional if_relaxed_* (in plans.json, with pareto, breaker, communities, joint and relaxation records)"],
+    steps: [
+      {
+        t: "Why more planners",
+        d: "The plan models of 5a optimise one objective, and a plan that creates a new smell is only rejected after it was chosen. For many groups every proposed plan creates some new smell, although a smaller part of it would be clean. The planners below fix that. None of them is specific to one repository, and no evolutionary algorithm is used (NSGA-II stays a comparison baseline in stage 9).",
+      },
+      {
+        t: "Pareto planner (pareto.py): CP-SAT + simulation, logic-based Benders",
+        d: "Runs when no plan removes the smell cleanly (--pareto auto), for every smell type.",
+        sub: [
+          "Step pool: every step any planner proposed for the group, at most one step per element (a class moves to one place); at most 40 steps, highest single benefit first",
+          "Single steps: each step is simulated alone on the whole repository; a step that is blocked or creates a new smell on its own is left out",
+          "Master problem (CP-SAT, or HiGHS): choose a set of steps, maximise the estimated benefit for a change budget, or minimise the change for a benefit target (epsilon-constraint)",
+          "Check: the chosen set is simulated as a whole; if it creates a new smell, the smallest subset that still does (delta debugging on the simulator) becomes a no-good cut 'not all of these together', and the master is solved again; blocked sets or sets short of the target are cut the same way",
+          "Every plan it returns has been simulated without new smells: pareto_max (most smell removed), pareto_mid (at most half the change of the deepest clean plan), pareto_min (smallest clean change)",
+          "--pareto-evals: simulations per group (default 60)",
+        ],
+      },
+      {
+        t: "More planners on the same pool (proposers.py)",
+        d: "Deterministic; agreement between independent planners raises a plan's confidence.",
+        sub: [
+          "Community detection: Louvain modularity on the dependency and co-change graph of the group's classes; classes that must stay (protected, frozen API) are anchors; each community gets the package holding most of its anchors, and its classes elsewhere become move candidates (up to 30). Cycles, scattered functionality, god components and feature concentration",
+          "Beam search: plans built step by step; at every depth the best partial plans by simulated score are extended by one step from the pool",
+          "Large neighbourhood search (LNS): from the best plan, the steps touching one package at a time are freed and re-chosen by the exact Pareto master; the rest stays fixed",
+        ],
+      },
+      {
+        t: "Cycle breaker (breaker.py): the detectors' cycle smells one by one",
+        d: "The detectors report cycles one by one (Struts: 281 in Arcan alone), but triage plans a whole strongly connected component as one group. The breaker plans against the detector's smells themselves.",
+        sub: [
+          "Targets: every cycle smell of the group, checked on the dependencies the detector saw: production code, or all code when the cycle exists only through test classes (Struts: 146 of 244 package cycles exist only through test code); smells that do not reproduce are left out",
+          "Cuts, for every dependency inside a target cycle: move the classes that cause it (at most 3) to the package they use or depend on most; move the classes it points to (at most 3) to the package that uses them; or remove each class dependency behind it (at most 4) with a class-level step: remove an unused import, move static members or constants, move instance methods, extract an interface into the client's package",
+          "Never: changing test code, moving widely used public API, moving classes between build modules",
+          "Master (CP-SAT, or HiGHS): binary x per cut, y per dependency (cut only if a chosen cut removes it), z per target with z <= sum of y over every known cycle among its elements; maximise smells removed, then minimise change (lexicographic); public API limit; one change per element",
+          "Benders loop on the whole-repository simulation: a target that still has a cycle adds that cycle; a cut that brings back a dependency another cut removes is learnt as a conflict; a set that creates a new smell becomes a no-good (smallest failing subset by delta debugging) and is also repaired directly (most useful cut first). Every clean set is an incumbent; the best is kept",
+          "Plans: break_max, break_mid (at most half its change), break_min (smallest change that removes at least one detector smell)",
+          "Every plan of a cycle group records how many of the group's detector smells it removes completely or makes smaller (detector in plans.json)",
+        ],
+      },
+      {
+        t: "New class-level operations and checks",
+        d: "Used by the breaker and the class-level plans.",
+        sub: [
+          "Constants holder: constants that both sides of a dependency use move into a new class next to their owner (<Owner>Constants), which depends on nothing; the dependency disappears instead of turning around; public constants keep a @Deprecated alias in the owner (no API break)",
+          "Injection-aware inversion: an extracted interface at an injection point (@Inject, @Autowired, @Resource) is allowed only when the container finds beans by type (the provider carries @Component, @ApplicationScoped, ...); with explicit configuration (XML <bean>, modules) there would be no binding for the interface, so the step is blocked with that reason",
+          "Javadoc-safe import removal: {@link Name} references to a class whose import is removed are written with the qualified name",
+        ],
+      },
+      {
+        t: "Joint planning (--joint)",
+        d: "Groups of the same smell type that share elements and have no plan are planned together (up to 8 at a time); a joint plan is offered to every group it is acceptable for, marked with the groups it was planned with.",
+      },
+      {
+        t: "Relaxation analysis (relax.py, --relax)",
+        d: "For a group that still has no plan: the smallest sets of rules (up to three at a time, like minimal correction sets) that would have to be relaxed, and the plan each would allow. Shown as a conditional plan if_relaxed_*, never recommended.",
+        sub: [
+          "min_benefit: accept a smaller improvement than the minimum",
+          "side_effects: accept new or worse smells elsewhere",
+          "api_limit: accept more public API changes than the limit",
+          "safety_rules: accept steps a safety rule blocks (hidden constructors, internal packages, injection, ...)",
+          "frozen_api: allow moving widely used public API classes (with deprecated stubs for one release)",
+          "Lessons from failed verifications are never relaxed",
+        ],
+      },
+    ],
+    rules: [
+      ["Pareto pool / evaluations", "40 steps / 60 per group", "MAX_POOL, --pareto-evals"],
+      ["Breaker: classes / class deps per cut", "3 / 4", "MAX_CLASSES, MAX_CLASS_EDGES"],
+      ["Breaker: cuts / targets / rounds", "300 / 400 / 8", "MAX_CUTS, MAX_TARGETS, MAX_ROUNDS"],
+      ["Community moves", "up to 30", "community_moves"],
+      ["Joint planning", "up to 8 groups", "_joint"],
+      ["Relaxation", "up to 3 rules at a time", "minimal_relaxations"],
+    ],
+    formulas: [
+      "Pareto master:  max sum(benefit_s * x_s)  s.t.  sum(cost_s * x_s) <= budget;  no-good: sum(x_s, s in S) <= |S| - 1",
+      "Breaker master: max sum(z_t) then min change;  z_t <= sum(y_d, d in C) for every known cycle C of target t;  y_d <= sum(x_k, cut k removes d)",
+    ],
+    options: ["dsarp plan results/tika --pareto auto --pareto-evals 60 --breaker auto --joint auto --relax auto --min-benefit 0.05"],
+    watch: [
+      "Every addition only proposes steps; the simulation, the static checks and the project's build and tests still decide.",
+      "On the Struts study commit (20 groups) the share of groups with a recommendation rose from 3 to 13; on its largest cycle group (41 packages, 216 detector cycles) the breaker went from 2 detector cycles removed to about 20 removed and 90 made smaller.",
+    ],
+  },
+  {
     id: "stage-6",
     num: "6",
     name: "Simulate, check and rank",
@@ -634,7 +731,7 @@ export const STAGES = [
     view: "planning",
     commands: ["dsarp plan (stage 6 runs inside it)", "dsarp review (6b, optional)"],
     files: ["dsarp/plan/simulate.py", "dsarp/plan/checks.py", "dsarp/plan/run.py", "dsarp/plan/extra.py", "dsarp/review.py"],
-    inputs: ["Candidate plans from 5a and 5b", "detected_baseline.csv, model, lessons store, baseline coverage (if built)"],
+    inputs: ["Candidate plans from 5a, 5b and 5c", "detected_baseline.csv, model, lessons store, baseline coverage (if built)"],
     outputs: ["results/<repo>/plans/plans.json", "results/<repo>/plans/operations.csv", "results/<repo>/plans/summary.csv", "plans/review_cache.json (6b)"],
     steps: [
       {
@@ -650,6 +747,10 @@ export const STAGES = [
       {
         t: "L3: what changes elsewhere?",
         d: "Re-detection on the whole repository: new cycles, hubs, unstable dependencies or god components are new smells; smells that disappear as a side effect count in the plan's favour. Restructuring plans also check feature concentration in every touched package; class-level plans check new class cycles.",
+        sub: [
+          "New versus worse: a smell that already existed and only gets worse (e.g. a feature concentration whose LCC rises from 0.306 to 0.321) is not a new smell; it costs in proportion to how much worse it gets (at most one new smell)",
+          "A new cycle weighs 1 + size / 10 (at most 3); other new smells weigh 1",
+        ],
       },
       {
         t: "L2: Java preconditions and follow-up edits (Checker)",
@@ -670,7 +771,7 @@ export const STAGES = [
           "  package cycle: max(share of core packages taken off the cycle, share of the dependencies-to-cut done) x 0.9",
           "  unstable: share of less stable dependencies removed (x 1.0 if none left, else x 0.9); hub: share of fan-in + fan-out removed x 0.9",
           "  god component: (classes before - after) / (before - 30) x 0.9; feature concentration: (LCC before - after) / (LCC before - 0.2) x 0.9; scattered: share of methods fixed x 0.9",
-          "- 0.25 x new smells; + 0.05 x other smells removed",
+          "- 0.25 x new smells (new cycle: 1 + size/10, at most 3; worse existing smell: its relative increase, at most 1); + 0.05 x other smells removed",
           "- 0.30 x cost / (cost + 20 x (1 + size / 5)), size = dependencies to cut",
           "- 0.01 x elements made public; - 0.20 x api / (api + 20)",
           "- 0.15 x risky / (risky + 3) (classes that failed before, from the lessons store)",
@@ -679,10 +780,13 @@ export const STAGES = [
       },
       {
         t: "Recommend",
-        d: "The highest-scoring plan that is not blocked and has benefit > 0 and score > 0. Otherwise the group gets no recommendation; why_rejected explains with numbers and the candidates are still listed.",
+        d: "The recommended plan is the acceptable plan that removes the most detector smells completely (cycle groups), then the one with the highest score. Otherwise the group gets no recommendation; why_rejected explains with numbers, the candidates are still listed, and the relaxation analysis of 5c shows what would be needed.",
         sub: [
+          "Acceptable: not blocked, and either it removes at least one detector smell completely without new smells and within the API limit, or its benefit reaches the minimum and its score is above 0",
+          "Minimum benefit (--min-benefit 0.05): at least 5% of the smell, or for a large smell at least one whole element of it (a dependency to cut, a package of a scattered concern): min(0.05, 0.75 / size)",
+          "Conditional (if_relaxed_*) plans are never recommended",
           "Banned steps and banned combinations from the lessons store block a plan with the reason",
-          "API limit: strict 10, balanced 30, off none (--max-api-breaks overrides)",
+          "API limit: strict 10, balanced 30, off none (--max-api-breaks overrides); the estimate also counts public members whose signature names a moved type, and public types that extend or implement it",
           "--compat stubs: moved public classes get deprecated compatibility stubs in their old package",
         ],
       },
@@ -713,7 +817,8 @@ export const STAGES = [
     ],
     formulas: [
       "score = benefit - 0.25*new + 0.05*side - 0.30*cost/(cost + 20*(1 + size/5))\n      - 0.01*made_public - 0.20*api/(api + 20) - 0.15*risky/(risky + 3) - 0.10*uncovered",
-      "recommend if not blocked and benefit > 0 and score > 0",
+      "acceptable = not blocked and (removes >= 1 detector smell cleanly  or  (benefit >= min(0.05, 0.75/size) and score > 0))",
+      "recommended = argmax over acceptable plans of (detector smells removed, score)",
     ],
     options: ["dsarp review results/tika --groups 10 --dry-run --workers 4"],
     watch: ["The simulator's prediction is later compared with the real compiled result (prediction_matches in stage 8)."],
@@ -743,7 +848,7 @@ export const STAGES = [
       },
       {
         t: "What to expect",
-        d: "The smell before and after, side effects, and the alternative plans.",
+        d: "The smell before and after, side effects, and the alternative plans. For cycle groups: how many of the group's detector smells the plan removes and how many it makes smaller (also in the HTML report); for a group without a plan, the rules that would have to be relaxed (5c).",
       },
       {
         t: "Optional summary by a language model",
@@ -778,6 +883,11 @@ export const STAGES = [
       {
         t: "Prepare the offline build (dsarp prepare-build)",
         d: "Downloads the build dependencies once on a login node (mvn dependency:go-offline, Gradle equivalent) and the japicmp jar, so compute nodes can build offline.",
+        sub: [
+          "Also downloads the test runner: it runs one small real test class per module and fetches the providers of every Surefire and Failsafe version in the local repository (Surefire resolves its JUnit platform provider only when a test runs)",
+          "Maven builds go up to package (modules whose jar a plugin makes), skipping source, gpg and SBOM plugins; the assembly plugin is kept when a module needs an archive another module assembles",
+          "Packaging-only modules are left out of whole-project builds; comment lines in .mvn/maven.config are removed while Maven runs (Maven before 3.9 splits that file at white space) and restored afterwards",
+        ],
       },
       {
         t: "Build the baseline once (dsarp baseline)",
@@ -785,6 +895,7 @@ export const STAGES = [
         sub: [
           "Failing tests are re-run up to 3 times (--reruns): passing in a re-run means flaky (never counted against a plan); failing every time means failed already",
           "The baseline is partial when the build fails, the tests do not finish, or a module with tests produced no report; then no plan can be accepted (--allow-partial-baseline overrides for exploration)",
+          "Only modules of the default Maven build are expected to run tests (a module not listed in the root pom never runs them); modules whose tests are all excluded by configuration keep the baseline complete; a baseline where no test ran names the Maven error",
           "The JDK follows the project's Java level: DSARP_JDK_<level> (e.g. DSARP_JDK_8, DSARP_JDK_17), else the nearest newer one, else the default",
           "Coverage (JaCoCo) is recorded unless --no-coverage",
         ],
@@ -817,14 +928,28 @@ export const STAGES = [
       {
         t: "4. Delta debugging (keep_passing, ddmin)",
         d: "If there are new errors, ddmin (Zeller and Hildebrandt 2002) finds the culprits and keep_passing builds the largest subset that compiles, adding operations in plan order. At most 30 compiles (--max-compiles). Dropped operations are reported with their errors.",
+        sub: [
+          "Smell culprit: when the compiled code shows a new smell the simulation did not predict, the plan is tried without each step (last step first, up to 8 compiler runs); the first step whose removal leaves no new smell while the smell is still improved is dropped (dropped_for_new_smell). Apache Tika: every plan of the largest cycle group created one unexpected unstable dependency",
+        ],
       },
       {
         t: "5. Measure on the compiled code (measure)",
         d: "Smells are detected again from what the compiler sees after the edits: target removed, reduced or unchanged; new smells; prediction_matches compares with the simulation of stage 6.",
+        sub: [
+          "Detector smells one by one (instances.py): every detector smell triage kept is checked on the compiled code with the detector's definition",
+          "Cycle (package, class): still present when its elements still form one cycle (the subgraph they induce is strongly connected), on production code, or on all code when it exists only through test classes",
+          "Unstable, hub-like: the central element still meets the tool's rule, with the thresholds it is found with on the original code; god component, feature concentration: Designite's rules (more than 30 types; LCC); scattered functionality: the group's own measure",
+          "Each smell is removed, smaller (a smaller cycle among some of its elements remains), present, or not reproduced (not found on the original compiled code; left out of the counts)",
+          "Recorded per plan for its group and the whole repository: detector_smells in verification.json; detector_removed and detector_checked in summary.csv",
+        ],
       },
       {
         t: "6. Build and test (select_tests_scoped, build, compare)",
         d: "Regression test selection: test classes that reach a changed class within 2 hops; all module tests if a changed class is wired by configuration. Maven runs with -o, Gradle with --offline. Tests run before and after; failures are re-run to separate flaky from real.",
+        sub: [
+          "Control runs: a test that passes in the full baseline can fail when only a subset runs (shared state, resources another module builds). When tests still fail after the change and the re-runs, the same build and test selection runs on the unchanged code; tests that fail there too do not count against the change (build.control; --no-control-runs switches it off)",
+          "The build's error lines (compiler messages first) are kept in the record (build.errors); the first one is in the reason of 'breaks the build'; the end of the output goes to build.log",
+        ],
       },
       {
         t: "7. Gates",
@@ -842,7 +967,7 @@ export const STAGES = [
       },
       {
         t: "9. Final status and grade (final_status, evidence_level)",
-        d: "Status: not_applicable, breaks the build, breaks tests, tests did not finish, made_worse, removed, reduced, no_effect. An accepted fix removed or reduced the smell, built with the project's build, kept passing tests passing, created no new smell, applies cleanly and stays within the API limit.",
+        d: "Status: not_applicable, breaks the build, breaks tests, tests did not finish, made_worse, removed, reduced, no_effect. An accepted fix removed or reduced the smell, built with the project's build, kept passing tests passing, created no new smell, applies cleanly and stays within the API limit. A plan that removes or shrinks a detector smell of its group counts as reduced; one that removes all of them as removed. Each fallback try records its own verdict (why_not_accepted, measured API).",
         sub: [
           "0: no plan",
           "1: nothing applicable, breaks the build, or not built",
@@ -855,7 +980,7 @@ export const STAGES = [
       },
       {
         t: "Fallbacks, shards and lessons",
-        d: "If the recommended plan is not complete, up to 2 other acceptable plans are tried. --shard i/n verifies every n-th group; --merge collects shards into verification.json and summary.csv. Every result is recorded in the lessons store: banned steps, banned combinations, risky classes and the prediction log.",
+        d: "If the recommended plan is not complete, up to 3 other acceptable plans are tried, in the planner's order (most detector smells removed, then score). --shard i/n verifies every n-th group; --merge collects shards; --workers N verifies N groups at the same time on one machine (N shards, merged at the end; about 8 CPUs and 16G of memory per worker). Every result is recorded in the lessons store: banned steps, banned combinations, risky classes and the prediction log; test failures learnt before control runs existed (older than 0.17) are no longer trusted.",
       },
       {
         t: "8b: combine (dsarp combine)",
@@ -877,12 +1002,14 @@ export const STAGES = [
       ["re-runs", "3", "dsarp baseline --reruns"],
       ["max compiles", "30 (verify), 12 (combine)", "delta debugging budget"],
       ["test hops", "2", "select_tests_scoped"],
-      ["fallback plans", "2", "Verifier"],
+      ["fallback plans", "3, planner's order", "FALLBACK_PLANS"],
+      ["smell culprit", "up to 8 compiler runs", "_smell_culprit"],
+      ["workers", "--workers N (8 CPUs, 16G each)", "_verify_workers"],
       ["loop rounds", "3", "dsarp loop --rounds"],
     ],
     options: [
       "dsarp baseline configs/tika.yaml --workdir work --build auto --reruns 3 --no-coverage",
-      "dsarp verify results/tika --workdir work --build auto --shard 1/8 --merge --max-compiles 30 --arcan-cmd \"...\" --designite-cmd \"...\" --allow-untested --no-tests --no-api-measure",
+      "dsarp verify results/tika --workdir work --build auto --workers 4 --no-control-runs --shard 1/8 --merge --max-compiles 30 --arcan-cmd \"...\" --designite-cmd \"...\" --allow-untested --no-tests --no-api-measure",
       "dsarp combine results/tika --max-compiles 12 --include-unaccepted",
       "dsarp loop results/tika --rounds 3 --time-limit 60",
     ],
@@ -904,7 +1031,7 @@ export const STAGES = [
     steps: [
       {
         t: "Report for developers (dsarp report)",
-        d: "One self-contained report.html (no external resources, can be attached to an issue): triage (found, dropped and why), recommended plans with the stage 7 explanation, verification (compiles, operations dropped, smell before and after, patch) and the evaluation if present.",
+        d: "One self-contained report.html (no external resources, can be attached to an issue): triage (found, dropped and why), recommended plans with the stage 7 explanation, verification (compiles, operations dropped, smell before and after, patch) and the evaluation if present. It shows the detector smells removed by accepted fixes (of N checked), each smell counted once; dsarp stats and the web interface show the same count.",
       },
       {
         t: "Compare plan generators (dsarp evaluate)",

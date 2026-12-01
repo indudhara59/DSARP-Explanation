@@ -328,8 +328,8 @@ const BASE_VIEWS = [
         tech: "dsarp/plan/run.py, dsarp/review.py, dsarp/explain.py",
         x: 420, y: 210, w: 160, h: 84,
         details:
-          "Orchestrates planning for the top groups, simulates and checks every candidate, scores and recommends. score = benefit - 0.25 new smells + 0.05 side benefit - 0.30 cost - 0.01 made public - 0.20 API - 0.15 risky - 0.10 uncovered. A plan is recommended only if it is not blocked and has benefit > 0 and score > 0. Writes plans.json, operations.csv, summary.csv and report.md.",
-        bullets: ["API limit: strict 10, balanced 30, off", "Optional LLM review can only reject", "Explains what, why and how for every step"],
+          "Orchestrates planning for 40 groups (cycle groups with the most detector smells first), simulates and checks every candidate, scores and recommends. score = benefit - 0.25 new smells (worse existing smells in proportion) + 0.05 side benefit - 0.30 cost - 0.01 made public - 0.20 API - 0.15 risky - 0.10 uncovered. Recommended: the acceptable plan that removes the most detector smells, then the best score; acceptable means not blocked and either removing a detector smell cleanly or reaching the minimum benefit (5%) with score > 0. Writes plans.json, operations.csv, summary.csv and report.md.",
+        bullets: ["API limit: strict 10, balanced 30, off", "Minimum benefit 5% (or one whole element)", "Optional LLM review can only reject"],
       },
       {
         id: "simulate", kind: "component", title: "Simulator + checker", subtitle: "L1 / L2 / L3",
@@ -341,13 +341,13 @@ const BASE_VIEWS = [
         bullets: ["Same detection rules as triage", "Package-cycle recall 0.91-0.96 vs Arcan", "Runs thousands of times per search"],
       },
       {
-        id: "search", kind: "component", title: "Tree search + LLM", subtitle: "Stage 5b",
+        id: "search", kind: "component", title: "Search + planners", subtitle: "Stages 5b, 5c",
         zoom: "planning",
-        tech: "dsarp/search/mcts.py, actions.py, llm.py",
+        tech: "dsarp/search/mcts.py, llm.py; dsarp/plan/pareto.py, breaker.py, proposers.py, relax.py",
         x: 30, y: 210, w: 160, h: 84,
         details:
-          "Monte Carlo tree search (PUCT, c = 1.5) starting from the best solver plan. Actions add or remove operations; priors are dependency weight x affinity. Leaves are scored by the simulator, no random rollouts. Runs only when the solver gives no recommendable plan, creates new smells or has a gap above 0.1. Budget: 2000 iterations or 120 s.",
-        bullets: ["LLM picks from a numbered candidate list", "3x prior bonus for LLM suggestions", "Never returns worse than the best seen"],
+          "5b: Monte Carlo tree search (PUCT, c = 1.5) from the best solver plan, when no plan is recommendable, plans create new smells or the gap is above 0.1. 5c: the Pareto planner (CP-SAT chooses steps from all planners' pool, the simulation checks every set, failing subsets become no-good cuts), community detection, beam search and LNS on the same pool, the cycle breaker (plans against the detectors' cycle smells one by one), joint planning of overlapping groups, and a relaxation analysis for groups without a plan.",
+        bullets: ["pareto_max/mid/min, break_max/mid/min, beam", "Every plan simulated without new smells", "if_relaxed_* plans are never recommended"],
       },
       {
         id: "verify", kind: "component", title: "Verifier", subtitle: "Stage 8",
@@ -355,8 +355,8 @@ const BASE_VIEWS = [
         tech: "dsarp/verify/ (run, workspace, rewrite, compile, debug, build, baseline, apicheck, detectors).py",
         x: 420, y: 390, w: 160, h: 84,
         details:
-          "Applies each recommended plan to a git worktree, compiles with the JDK compiler, uses delta debugging to drop operations that break compilation, re-detects smells on the compiled code, checks the patch applies, runs the offline build and selected tests before and after, checks reflection and coverage, measures API change with japicmp and re-runs Arcan and Designite. Grades 0 to 4c.",
-        bullets: ["Up to 2 fallback plans", "Sharded across Slurm jobs", "plan.patch, rewrite.yml, compat.patch"],
+          "Applies each recommended plan to a git worktree, compiles with the JDK compiler, uses delta debugging to drop operations that break compilation and the step that creates a new smell, re-detects smells on the compiled code and checks every detector smell one by one, checks the patch applies, runs the offline build and selected tests before and after (with control runs on the unchanged code), checks reflection and coverage, measures API change with japicmp and re-runs Arcan and Designite. Grades 0 to 4c.",
+        bullets: ["Up to 3 fallback plans, planner's order", "Slurm shards or --workers N", "Detector smells removed, smaller, present"],
       },
       {
         id: "combine", kind: "component", title: "Combine", subtitle: "Stage 8b",
@@ -403,7 +403,7 @@ const BASE_VIEWS = [
       { from: "generator", to: "run", label: "Trade-off plans" },
       { from: "run", to: "simulate", label: "Simulate + check" },
       { from: "run", to: "search", label: "Seeds when needed", pts: [[470, 210], [470, 160], [110, 160], [110, 210]], lx: 290, ly: 150 },
-      { from: "search", to: "simulate", label: "Evaluate leaf" },
+      { from: "search", to: "simulate", label: "Evaluate sets" },
       { from: "run", to: "verify", label: "plans.json (frozen)" },
       { from: "verify", to: "combine", label: "Accepted plans" },
       { from: "combine", to: "report", label: "Results" },
@@ -421,8 +421,8 @@ const BASE_VIEWS = [
     name: "Code",
     question: "Which classes do the planning, and how?",
     intro:
-      "Read it from Start to End. The code level zooms into the planning part, the core of the thesis contribution. Planner drives everything: it asks PlanModel for solver plans, Search for repaired plans, Simulator for what happens on the whole repository, and hands frozen plans to Verifier. Click a class to see its key fields, methods and the formulas it implements.",
-    viewBox: [1000, 680],
+      "Read it from Start to End. The code level zooms into the planning part, the core of the thesis contribution. Planner drives everything: it asks PlanModel for solver plans, Search for repaired plans, ParetoPlanner and Breaker for clean plans from all proposed steps, Simulator for what happens on the whole repository, and hands frozen plans to Verifier. For a group without a plan, the relaxation analysis shows which rules stand in the way. Click a class to see its key fields, methods and the formulas it implements.",
+    viewBox: [1000, 910],
     defaultSelected: "PlanModel",
     nodes: [
       {
@@ -434,7 +434,7 @@ const BASE_VIEWS = [
       {
         id: "end", kind: "end", title: "End: plans, then verified plans",
         file: "results/<repo>/plans/ (plans.json, operations.csv, report.md)  ->  verify/",
-        x: 320, y: 580, w: 600, h: 64,
+        x: 320, y: 820, w: 600, h: 64,
         details: "Planner writes plans/plans.json, operations.csv, summary.csv and (with --explain) report.md. After dsarp freeze, the Verifier checks them and writes results/<repo>/verify/.",
       },
       {
@@ -458,8 +458,8 @@ const BASE_VIEWS = [
         x: 510, y: 120, w: 220, h: 150,
         members: ["model, facts, sim, checker", "run(n, types)", "plan_group(row)", "score(plan)"],
         code:
-          "score = benefit - 0.25*new_smells + 0.05*side\n      - 0.30*cost/(cost + 20*(1 + size/5))\n      - 0.01*made_public - 0.20*api/(api+20)\n      - 0.15*risky/(risky+3) - 0.10*uncovered\nrecommend if not blocked and benefit > 0 and score > 0",
-        details: "Selects the top groups by rank, plans each one, runs search when needed, simulates and checks all candidates and recommends the best safe plan.",
+          "score = benefit - 0.25*new_smells + 0.05*side\n      - 0.30*cost/(cost + 20*(1 + size/5))\n      - 0.01*made_public - 0.20*api/(api+20)\n      - 0.15*risky/(risky+3) - 0.10*uncovered\nrecommend argmax (detector removed, score)\n  over acceptable plans",
+        details: "Selects 40 groups (cycle groups with the most detector smells first), plans each one, runs search, the Pareto planner and the cycle breaker when needed, simulates and checks all candidates and recommends the acceptable plan that removes the most detector smells, then the best score.",
       },
       {
         id: "Search", kind: "class", title: "Search (MCTS)", subtitle: "Tree search, stage 5b", file: "dsarp/search/mcts.py",
@@ -503,6 +503,30 @@ const BASE_VIEWS = [
           "graph' = apply(ops, package_graph)\nafter = detect_model(graph')\ntarget_removed = group not in after\nnew_smells = after - before (outside group)",
         details: "Applies operations to an in-memory copy of the whole repository and re-detects smells. Its prediction is later compared with the real result (prediction_matches).",
       },
+      {
+        id: "Relax", kind: "function", title: "minimal_relaxations()", subtitle: "Groups without a plan", file: "dsarp/plan/relax.py",
+        x: 20, y: 600, w: 220, h: 150,
+        members: ["min_benefit, side_effects", "api_limit, safety_rules", "frozen_api", "if_relaxed_* (conditional)"],
+        code:
+          "for k in 1..3:\n  for rules in combinations(RULES, k):\n    if some plan acceptable(plan, rules):\n      keep smallest sets\n# never recommended; lessons never relaxed",
+        details: "Which rules stand between a group and a plan: the smallest sets of rules (up to three, like minimal correction sets) whose relaxation would make a plan acceptable, each with the plan it allows.",
+      },
+      {
+        id: "ParetoPlanner", kind: "class", title: "ParetoPlanner", subtitle: "+ community, beam, LNS", file: "dsarp/plan/pareto.py, proposers.py",
+        x: 265, y: 600, w: 220, h: 150,
+        members: ["pool: steps of all planners", "run(sources): Benders loop", "community_moves(), beam_search()", "lns_improve()"],
+        code:
+          "drop steps that alone are blocked / new smell\nmax sum(benefit*x) s.t. cost <= budget\nsimulate set; new smell -> ddmin culprit\n  -> no-good: sum(x in S) <= |S| - 1\npareto_max, pareto_mid, pareto_min",
+        details: "Logic-based Benders decomposition: CP-SAT (or HiGHS) chooses sets of steps from every planner's pool, the whole-repository simulation checks each set, and the smallest failing subset becomes a constraint. Community detection adds regrouping moves; beam search and LNS build and improve plans on the same pool.",
+      },
+      {
+        id: "Breaker", kind: "class", title: "Breaker", subtitle: "Cycle breaker", file: "dsarp/plan/breaker.py",
+        x: 755, y: 600, w: 220, h: 150,
+        members: ["targets: detector cycles", "cuts: move <= 3 classes,", "  or remove <= 4 class deps", "summary(ops) -> removed"],
+        code:
+          "x[cut], y[dep], z[target]\nz_t <= sum(y_d, d in C)  per known cycle C\nmax sum(z) then min change\nstill a cycle -> add it; conflict -> learn\nbreak_max, break_mid, break_min",
+        details: "Plans against the detectors' cycle smells one by one: every dependency inside a target cycle can be cut by moving the classes behind it, or by class-level steps (unused import, static members or constants, instance methods, interface). Benders loop on the simulation; every clean set is an incumbent.",
+      },
     ],
     edges: [
       { from: "start", to: "Planner", label: "dsarp plan" },
@@ -515,8 +539,12 @@ const BASE_VIEWS = [
       { from: "Search", to: "Simulator", label: "evaluate()" },
       { from: "Planner", to: "Simulator", label: "Scores plans" },
       { from: "Verifier", to: "end", label: "Writes" },
+      { from: "Planner", to: "ParetoPlanner", label: "Step pool", pts: [[510, 255], [497, 255], [497, 675], [485, 675]], lx: 497, ly: 550 },
+      { from: "Planner", to: "Breaker", label: "Cycle smells", pts: [[730, 255], [742, 255], [742, 640], [755, 640]], lx: 742, ly: 560 },
+      { from: "Breaker", to: "Simulator", label: "evaluate()" },
+      { from: "Relax", to: "end", label: "Conditional plans", pts: [[130, 750], [130, 852], [320, 852]], lx: 200, ly: 835 },
     ],
-    flow: [0, 4, 1, 2, 3, 5, 7, 8, 6, 9],
+    flow: [0, 4, 1, 2, 3, 5, 7, 8, 10, 11, 12, 6, 13, 9],
   },
 ];
 
